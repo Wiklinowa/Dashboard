@@ -146,6 +146,13 @@ select, input[type="number"], input[type="search"] {
   cursor: pointer;
 }
 .btn:hover { background: var(--navy); }
+.btn-light { background: #EEF2F7; color: var(--navy); }
+.btn-light:hover { background: var(--border); }
+
+/* Filter row above a chart */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding: 12px 20px; }
+.filter-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--slate); }
+.filter-bar select { min-width: 160px; }
 
 /* ---------- File drop zone ---------- */
 .dropzone {

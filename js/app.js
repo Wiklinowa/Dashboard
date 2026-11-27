@@ -196,8 +196,70 @@ function weeklyThroughput(weeks, items) {
   });
 }
 
-function renderThroughput() {
+/* ---------- Throughput filters (Iteration / Week) ---------- */
+document.getElementById('tpIteration').addEventListener('change', () => {
+  document.getElementById('tpWeek').value = 'ALL'; // a new iteration -> start with all its weeks
+  renderThroughput();
+});
+document.getElementById('tpWeek').addEventListener('change', () => renderThroughput());
+document.getElementById('tpReset').addEventListener('click', () => {
+  document.getElementById('tpIteration').value = 'ALL';
+  document.getElementById('tpWeek').value = 'ALL';
+  renderThroughput();
+});
+
+/**
+ * Fill a <select> with options, keeping the current choice if it still exists.
+ * options = [{ value, text }]. The first option is always "All".
+ */
+function fillSelect(selectId, allText, options) {
+  const select = document.getElementById(selectId);
+  const previous = select.value;
+  select.replaceChildren();
+  [{ value: 'ALL', text: allText }, ...options].forEach(o => {
+    const opt = el('option', '', o.text);
+    opt.value = o.value;
+    select.append(opt);
+  });
+  select.value = options.some(o => o.value === previous) ? previous : 'ALL';
+  return select.value;
+}
+
+/**
+ * Apply the Throughput-tab filters on top of the Wave filter.
+ * The Week list only offers weeks of the chosen iteration.
+ */
+function throughputSelection() {
   const { weeks, items } = filtered();
+
+  const iteration = fillSelect('tpIteration', 'All iterations',
+    iterationsOf(weeks).map(n => ({ value: String(n), text: 'Iteration ' + n })));
+  const weeksInIteration = iteration === 'ALL' ? weeks : weeks.filter(w => String(w.iteration) === iteration);
+
+  const week = fillSelect('tpWeek', 'All weeks',
+    weeksInIteration.map(w => ({ value: w.name, text: w.name + ' (' + formatShortDate(w.start) + ')' })));
+  const chosenWeeks = week === 'ALL' ? weeksInIteration : weeksInIteration.filter(w => w.name === week);
+
+  const weekNames = new Set(chosenWeeks.map(w => w.name));
+  return { weeks: chosenWeeks, items: items.filter(i => weekNames.has(i.week)) };
+}
+
+/**
+ * Turn the list of weeks into bracket groups: neighbouring weeks
+ * with the same iteration number become one group.
+ */
+function iterationGroups(weeks) {
+  const groups = [];
+  weeks.forEach((w, index) => {
+    const last = groups[groups.length - 1];
+    if (last && last.iteration === w.iteration) last.to = index;
+    else groups.push({ iteration: w.iteration, label: 'Iteration ' + w.iteration, from: index, to: index });
+  });
+  return groups;
+}
+
+function renderThroughput() {
+  const { weeks, items } = throughputSelection();
   const tp = weeklyThroughput(weeks, items);
   const totals = tp.map(t => t.total);
   const avg = mean(totals);
@@ -212,20 +274,35 @@ function renderThroughput() {
 
   const labels = tp.map(t => t.week.name);
 
-  // Weekly stacked bars + average line
+  // Weekly stacked bars + average line + iteration brackets under the week labels
   drawChart('tpWeekChart', {
     type: 'bar',
     data: {
       labels,
       datasets: [
-        { label: 'User Stories', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's' },
-        { label: 'Defects',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's' },
+        { label: 'User Stories', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
+        { label: 'Defects',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 },
         referenceLine('Average (' + round(avg) + ')', avg, labels.length, COLORS.amber)
       ]
     },
+    plugins: [iterationBrackets],
     options: {
-      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Items' } } },
-      plugins: { tooltip: { callbacks: { afterTitle: ctx => formatDate(tp[ctx[0].dataIndex].week.start) } } }
+      layout: { padding: { bottom: 34 } }, // room for the brackets
+      scales: {
+        x: { ticks: { maxRotation: 0, autoSkip: false } },
+        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Items' } }
+      },
+      plugins: {
+        iterationBrackets: { groups: iterationGroups(weeks) },
+        tooltip: {
+          callbacks: {
+            afterTitle: ctx => {
+              const w = tp[ctx[0].dataIndex].week;
+              return 'Iteration ' + w.iteration + ' · ' + formatDate(w.start) + ' – ' + formatDate(w.end);
+            }
+          }
+        }
+      }
     }
   });
 
@@ -236,8 +313,8 @@ function renderThroughput() {
     data: {
       labels: iterations.map(i => 'Iteration ' + i),
       datasets: [
-        { label: 'User Stories', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's' },
-        { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's' }
+        { label: 'User Stories', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
+        { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
       ]
     },
     options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }

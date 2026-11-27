@@ -201,6 +201,8 @@ Chart.defaults.font.family = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-
 Chart.defaults.color = COLORS.slate;
 Chart.defaults.maintainAspectRatio = false;
 Chart.defaults.plugins.legend.labels.boxWidth = 12;
+// Keep legend entries in the order the datasets are listed (even when a line is drawn on top).
+Chart.defaults.plugins.legend.labels.sort = (a, b) => a.datasetIndex - b.datasetIndex;
 
 // Remember every chart so we can delete it before drawing a new one
 // on the same canvas (Chart.js requires this).
@@ -211,6 +213,54 @@ function drawChart(canvasId, config) {
   if (chartRegistry[canvasId]) chartRegistry[canvasId].destroy();
   chartRegistry[canvasId] = new Chart(document.getElementById(canvasId), config);
 }
+
+/**
+ * Chart.js plugin that draws "brackets" under the x-axis labels,
+ * grouping neighbouring bars – e.g. two weeks that form one iteration:
+ *
+ *    Week 3   Week 4
+ *   └────────────────┘
+ *      Iteration 2
+ *
+ * Usage in a chart config:
+ *   plugins: [iterationBrackets],
+ *   options: { plugins: { iterationBrackets: { groups: [{ label, from, to }] } } }
+ * where "from"/"to" are the positions (0, 1, 2 …) of the first/last bar in the group.
+ */
+const iterationBrackets = {
+  id: 'iterationBrackets',
+  afterDraw(chart, args, options) {
+    const groups = (options && options.groups) || [];
+    const x = chart.scales.x;
+    if (!groups.length || !x) return;
+
+    const ctx = chart.ctx;
+    const halfBar = x.width / chart.data.labels.length / 2; // half the width of one week
+    const top = x.bottom + 4;                               // just below the week labels
+    const tick = 6;                                         // height of the bracket ends
+
+    ctx.save();
+    ctx.strokeStyle = COLORS.slate;
+    ctx.fillStyle = COLORS.navy;
+    ctx.lineWidth = 1.5;
+    ctx.font = '600 12px ' + Chart.defaults.font.family;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    groups.forEach(g => {
+      const left  = x.getPixelForValue(g.from) - halfBar + 4;
+      const right = x.getPixelForValue(g.to) + halfBar - 4;
+      ctx.beginPath();
+      ctx.moveTo(left, top);
+      ctx.lineTo(left, top + tick);
+      ctx.lineTo(right, top + tick);
+      ctx.lineTo(right, top);
+      ctx.stroke();
+      ctx.fillText(g.label, (left + right) / 2, top + tick + 4);
+    });
+    ctx.restore();
+  }
+};
 
 /** Horizontal reference line (e.g. average or percentile) for bar/line charts. */
 function referenceLine(label, value, length, color) {
