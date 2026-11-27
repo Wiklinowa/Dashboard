@@ -298,12 +298,12 @@ function renderThroughput() {
         referenceLine('Average ' + typeName + ' (' + round(avg) + ')', avg, labels.length, COLORS.amber)
       ].filter(Boolean) // drop the hidden series
     },
-    plugins: [iterationBrackets],
+    plugins: [iterationBrackets, barTotals],
     options: {
       layout: { padding: { bottom: 34 } }, // room for the brackets
       scales: {
         x: { ticks: { maxRotation: 0, autoSkip: false } },
-        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Items' } }
+        y: { beginAtZero: true, grace: '12%', ticks: { precision: 0 }, title: { display: true, text: 'Items' } } // grace = headroom for the total boxes
       },
       plugins: {
         iterationBrackets: { groups: iterationGroups(weeks) },
@@ -330,7 +330,10 @@ function renderThroughput() {
         showDefects && { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
       ].filter(Boolean)
     },
-    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    plugins: [barTotals],
+    options: {
+      scales: { y: { beginAtZero: true, grace: '12%', ticks: { precision: 0 } } } // grace = headroom for the total boxes
+    }
   });
 
   // Running total

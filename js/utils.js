@@ -262,6 +262,60 @@ const iterationBrackets = {
   }
 };
 
+/**
+ * Chart.js plugin that writes the TOTAL of each (stacked) column above it,
+ * inside a small grey box:   ┌───┐
+ *                            │ 4 │
+ *                            └───┘
+ *                            █████
+ * Only visible bar series are counted (lines such as "Average" are ignored),
+ * so the number follows the legend and the filters.
+ * Usage: plugins: [barTotals]  (add y-axis "grace" so the box fits)
+ */
+const barTotals = {
+  id: 'barTotals',
+  afterDatasetsDraw(chart) {
+    const yScale = chart.scales.y;
+    const count = chart.data.labels.length;
+    const ctx = chart.ctx;
+
+    ctx.save();
+    ctx.font = '600 11px ' + Chart.defaults.font.family;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    for (let index = 0; index < count; index++) {
+      let total = 0, top = yScale.getPixelForValue(0), x = null;
+
+      chart.data.datasets.forEach((dataset, d) => {
+        const isBar = !dataset.type || dataset.type === 'bar';
+        if (!isBar || !chart.isDatasetVisible(d)) return;
+        const bar = chart.getDatasetMeta(d).data[index];
+        if (!bar) return;
+        total += Number(dataset.data[index]) || 0;
+        x = bar.x;
+        top = Math.min(top, bar.y);
+      });
+      if (x === null) continue;
+
+      // Grey box with the number, a few pixels above the column
+      const text = String(total);
+      const width = Math.max(ctx.measureText(text).width + 10, 20);
+      const height = 18;
+      const boxTop = top - height - 4;
+      ctx.fillStyle = '#E4E8EE';
+      ctx.strokeStyle = '#C9D1DB';
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, boxTop, width, height, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = COLORS.navy;
+      ctx.fillText(text, x, boxTop + height / 2 + 0.5);
+    }
+    ctx.restore();
+  }
+};
+
 /** Horizontal reference line (e.g. average or percentile) for bar/line charts. */
 function referenceLine(label, value, length, color) {
   return {
