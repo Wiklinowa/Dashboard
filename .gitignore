@@ -1,0 +1,4 @@
+# Never commit project data files – the dashboard reads them in the browser only.
+*.xlsx
+*.xls
+*.csv

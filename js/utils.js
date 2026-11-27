@@ -1,0 +1,256 @@
+/* =========================================================
+   utils.js – small reusable helpers
+   (statistics, dates, building tables/KPI tiles, charts)
+   Nothing in here knows about tabs; app.js uses these tools.
+   ========================================================= */
+
+/* ---------- Colour palette (keep in sync with css/style.css) ---------- */
+const COLORS = {
+  navy:  '#1F3A5F',
+  blue:  '#2E6DA4',
+  teal:  '#2A9D8F',
+  amber: '#E9A23B',
+  red:   '#C8553D',
+  slate: '#5B6B7F',
+  light: '#9DB4CC'
+};
+
+/* ---------- Statistics ---------- */
+
+function sum(values) {
+  return values.reduce((total, v) => total + v, 0);
+}
+
+function mean(values) {
+  return values.length ? sum(values) / values.length : 0;
+}
+
+function median(values) {
+  return percentile(values, 50);
+}
+
+/**
+ * Percentile using the "nearest rank" method – the standard in flow metrics.
+ * Example: percentile(cycleTimes, 85) = "85% of items finished in this many days or fewer".
+ */
+function percentile(values, p) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const rank = Math.ceil((p / 100) * sorted.length);
+  return sorted[Math.min(Math.max(rank, 1), sorted.length) - 1];
+}
+
+/** Pearson correlation: -1 (opposite) … 0 (no relation) … +1 (move together). */
+function pearson(xs, ys) {
+  const n = xs.length;
+  if (n < 2) return 0;
+  const mx = mean(xs), my = mean(ys);
+  let top = 0, sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) {
+    top += (xs[i] - mx) * (ys[i] - my);
+    sx  += (xs[i] - mx) ** 2;
+    sy  += (ys[i] - my) ** 2;
+  }
+  return sx && sy ? top / Math.sqrt(sx * sy) : 0;
+}
+
+/** Turn a correlation number into plain words. */
+function describeCorrelation(r) {
+  const a = Math.abs(r);
+  const strength = a < 0.1 ? 'no' : a < 0.3 ? 'a weak' : a < 0.5 ? 'a moderate' : 'a strong';
+  const direction = a < 0.1 ? '' : r > 0 ? ' positive' : ' negative';
+  return `${strength}${direction} relationship`;
+}
+
+/** Round to a fixed number of decimals (default 1). */
+function round(value, decimals = 1) {
+  const f = 10 ** decimals;
+  return Math.round(value * f) / f;
+}
+
+/** Group an array into an object: { key: [items…] }. */
+function groupBy(items, keyFn) {
+  const groups = {};
+  items.forEach(item => {
+    const key = keyFn(item);
+    (groups[key] = groups[key] || []).push(item);
+  });
+  return groups;
+}
+
+/* ---------- Dates ---------- */
+/* All dates are kept in UTC so time zones never shift a day. */
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Excel stores dates as "days since 1899-12-30". Convert to a JS Date. */
+function excelSerialToDate(serial) {
+  return new Date(Math.round((serial - 25569) * DAY_MS));
+}
+
+/** Format a Date as e.g. "12 Jan 2026". */
+function formatDate(date) {
+  if (!date) return '';
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** Short form for chart axes, e.g. "12 Jan". */
+function formatShortDate(date) {
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+}
+
+function addDays(date, days) {
+  return new Date(date.getTime() + days * DAY_MS);
+}
+
+/* ---------- Building HTML safely ---------- */
+/* We always use textContent (never innerHTML with data) so that
+   text inside the Excel file can never run as code. */
+
+/** Create an element: el('td', 'num', '42') -> <td class="num">42</td> */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+/**
+ * Fill a container with KPI tiles.
+ * tiles = [{ label, value, hint, color }]  (color: '', 'teal', 'amber', 'red')
+ */
+function renderKpis(containerId, tiles) {
+  const box = document.getElementById(containerId);
+  box.replaceChildren();
+  tiles.forEach(t => {
+    const tile = el('div', 'kpi ' + (t.color || ''));
+    tile.append(el('div', 'label', t.label), el('div', 'value', t.value));
+    if (t.hint) tile.append(el('div', 'hint', t.hint));
+    box.append(tile);
+  });
+}
+
+/**
+ * Fill a <table> with data.
+ * columns = [{ label, value: row => …, num: true/false, render: row => Node (optional) }]
+ * Clicking a header sorts by that column (click again to reverse).
+ */
+function renderTable(tableId, columns, rows) {
+  const table = document.getElementById(tableId);
+  let sortIndex = -1, sortAsc = true;
+
+  function draw() {
+    let data = rows;
+    if (sortIndex >= 0) {
+      const get = columns[sortIndex].sortValue || columns[sortIndex].value;
+      data = [...rows].sort((a, b) => {
+        const va = get(a), vb = get(b);
+        const cmp = (va ?? '') > (vb ?? '') ? 1 : (va ?? '') < (vb ?? '') ? -1 : 0;
+        return sortAsc ? cmp : -cmp;
+      });
+    }
+
+    const thead = el('thead');
+    const headRow = el('tr');
+    columns.forEach((col, i) => {
+      const arrow = i === sortIndex ? (sortAsc ? ' ▲' : ' ▼') : '';
+      const th = el('th', col.num ? 'num' : '', col.label + arrow);
+      th.addEventListener('click', () => {
+        sortAsc = sortIndex === i ? !sortAsc : true;
+        sortIndex = i;
+        draw();
+      });
+      headRow.append(th);
+    });
+    thead.append(headRow);
+
+    const tbody = el('tbody');
+    data.forEach(row => {
+      const tr = el('tr');
+      columns.forEach(col => {
+        const td = el('td', col.num ? 'num' : '');
+        if (col.render) td.append(col.render(row));
+        else td.textContent = col.value(row) ?? '';
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+    if (!data.length) {
+      const tr = el('tr');
+      const td = el('td', 'muted', 'No rows to show');
+      td.colSpan = columns.length;
+      tr.append(td);
+      tbody.append(tr);
+    }
+
+    table.replaceChildren(thead, tbody);
+  }
+
+  draw();
+}
+
+/** Coloured label for a work item type. */
+function typeTag(type) {
+  return el('span', 'tag ' + type, type === 'US' ? 'User Story' : type);
+}
+
+/* ---------- Charts (Chart.js) ---------- */
+
+// Default look for every chart.
+Chart.defaults.font.family = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+Chart.defaults.color = COLORS.slate;
+Chart.defaults.maintainAspectRatio = false;
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+
+// Remember every chart so we can delete it before drawing a new one
+// on the same canvas (Chart.js requires this).
+const chartRegistry = {};
+
+/** Draw (or redraw) a chart on the canvas with the given id. */
+function drawChart(canvasId, config) {
+  if (chartRegistry[canvasId]) chartRegistry[canvasId].destroy();
+  chartRegistry[canvasId] = new Chart(document.getElementById(canvasId), config);
+}
+
+/** Horizontal reference line (e.g. average or percentile) for bar/line charts. */
+function referenceLine(label, value, length, color) {
+  return {
+    type: 'line',
+    label: label,
+    data: Array(length).fill(value),
+    borderColor: color,
+    borderDash: [6, 4],
+    borderWidth: 2,
+    pointRadius: 0,
+    fill: false,
+    order: -1 // draw on top of the bars
+  };
+}
+
+/**
+ * Count how often each whole number appears – used for histograms.
+ * Returns { labels: [min..max], counts: [...] }
+ */
+function histogram(values) {
+  if (!values.length) return { labels: [], counts: [] };
+  const min = Math.min(...values), max = Math.max(...values);
+  const labels = [], counts = [];
+  for (let v = min; v <= max; v++) { labels.push(v); counts.push(0); }
+  values.forEach(v => counts[v - min]++);
+  return { labels, counts };
+}
+
+/**
+ * Group values into ranges (bins) of a fixed width – used for cycle-time histograms.
+ * Example with width 5: "1–5", "6–10", …
+ */
+function binnedHistogram(values, width) {
+  if (!values.length) return { labels: [], counts: [] };
+  const max = Math.max(...values);
+  const labels = [], counts = [];
+  for (let start = 1; start <= max; start += width) {
+    labels.push(`${start}–${start + width - 1}`);
+    counts.push(values.filter(v => v >= start && v < start + width).length);
+  }
+  return { labels, counts };
+}

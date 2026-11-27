@@ -1,0 +1,679 @@
+/* =========================================================
+   app.js – the dashboard itself
+   1. Keeps the loaded data in memory (a JavaScript variable only –
+      nothing is saved to disk, cookies or browser storage).
+   2. Switches between tabs.
+   3. Has one "render…" function per tab that draws its KPIs,
+      charts and tables.
+   ========================================================= */
+
+/* ---------- 1. State (lives only while the page is open) ---------- */
+const state = {
+  data: null,        // { sheetName, weeks, items } from data.js
+  tab: 'data',       // the tab currently shown
+  wave: 'ALL'        // global Wave filter
+};
+
+/** Weeks and items after applying the Wave filter. */
+function filtered() {
+  const keep = x => state.wave === 'ALL' || x.wave === state.wave;
+  return {
+    weeks: state.data.weeks.filter(keep),
+    items: state.data.items.filter(keep)
+  };
+}
+
+/** Distinct iteration numbers (in order) for the given weeks. */
+function iterationsOf(weeks) {
+  return [...new Set(weeks.map(w => w.iteration))].filter(i => i !== null).sort((a, b) => a - b);
+}
+
+/** Distinct wave names (in order of first appearance). */
+function wavesOf(weeks) {
+  return [...new Set(weeks.map(w => w.wave))];
+}
+
+/* ---------- 2. Loading a file ---------- */
+const fileInput = document.getElementById('fileInput');
+const dropzone  = document.getElementById('dropzone');
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+  fileInput.value = ''; // allow choosing the same file again
+});
+
+// Drag & drop support
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+// Stop the browser from opening a file dropped outside the drop zone.
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+async function loadFile(file) {
+  const msg = document.getElementById('loadMessage');
+  msg.className = 'message';
+  msg.textContent = 'Reading ' + file.name + '…';
+  try {
+    state.data = await readExcelFile(file);
+    if (!state.data.items.length) throw new Error('No work items (rows with an ID) were found.');
+
+    msg.className = 'message ok';
+    msg.textContent = `✓ Loaded ${state.data.items.length} work items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}".`;
+
+    const badge = document.getElementById('fileBadge');
+    badge.textContent = file.name;
+    badge.classList.add('loaded');
+
+    // Fill the Wave filter with the waves found in the file.
+    const waveSelect = document.getElementById('waveFilter');
+    waveSelect.replaceChildren(el('option', '', 'All waves'));
+    waveSelect.firstChild.value = 'ALL';
+    wavesOf(state.data.weeks).forEach(w => {
+      const opt = el('option', '', w);
+      opt.value = w;
+      waveSelect.append(opt);
+    });
+    waveSelect.disabled = false;
+    state.wave = 'ALL';
+
+    renderCurrentTab();
+  } catch (err) {
+    state.data = null;
+    msg.className = 'message error';
+    msg.textContent = '✗ ' + err.message;
+    console.error(err);
+  }
+}
+
+document.getElementById('waveFilter').addEventListener('change', e => {
+  state.wave = e.target.value;
+  renderCurrentTab();
+});
+
+/* ---------- 3. Tabs ---------- */
+document.querySelectorAll('.tab').forEach(button => {
+  button.addEventListener('click', () => showTab(button.dataset.tab));
+});
+document.getElementById('goToData').addEventListener('click', e => {
+  e.preventDefault();
+  showTab('data');
+});
+
+function showTab(name) {
+  state.tab = name;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  renderCurrentTab();
+}
+
+/** Which function draws which tab. */
+const RENDERERS = {
+  data:       renderData,
+  throughput: renderThroughput,
+  montecarlo: renderMonteCarlo,
+  cycletime:  renderCycleTime,
+  spct:       renderStoryPoints,
+  pbi:        renderPbi,
+  bugs:       renderBugs
+};
+
+function renderCurrentTab() {
+  const noData = !state.data;
+  // Analysis tabs need data; if there is none, show a friendly message instead.
+  const showEmpty = noData && state.tab !== 'data';
+  document.querySelectorAll('.panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'tab-' + state.tab && !showEmpty);
+  });
+  document.getElementById('emptyState').hidden = !showEmpty;
+  if (!noData) RENDERERS[state.tab]();
+}
+
+/* =========================================================
+   TAB: DATA – summary + searchable table of all work items
+   ========================================================= */
+function renderData() {
+  const { weeks, items } = filtered();
+  const closes = items.map(i => i.close).filter(Boolean);
+  const first = closes.length ? new Date(Math.min(...closes)) : null;
+  const last  = closes.length ? new Date(Math.max(...closes)) : null;
+
+  renderKpis('dataKpis', [
+    { label: 'Work items',   value: items.length },
+    { label: 'User Stories', value: items.filter(i => i.type === 'US').length },
+    { label: 'Defects',      value: items.filter(i => i.type === 'Defect').length, color: 'red' },
+    { label: 'Weeks',        value: weeks.length, hint: `${iterationsOf(weeks).length} iterations · ${wavesOf(weeks).length} waves` },
+    { label: 'Period',       value: first ? formatShortDate(first) + ' – ' + formatShortDate(last) : '–', color: 'teal', hint: 'first to last close date' }
+  ]);
+
+  document.getElementById('dataTableCard').hidden = false;
+  drawDataTable();
+}
+
+// Re-draw the table when the user types in the search box or changes the type filter.
+document.getElementById('tableSearch').addEventListener('input', () => state.data && drawDataTable());
+document.getElementById('tableType').addEventListener('change', () => state.data && drawDataTable());
+
+function drawDataTable() {
+  const search = document.getElementById('tableSearch').value.trim().toLowerCase();
+  const type   = document.getElementById('tableType').value;
+
+  const rows = filtered().items.filter(i =>
+    (type === 'ALL' || i.type === type) &&
+    (!search || [i.id, i.wave, i.week, i.type, 'iteration ' + i.iteration].join(' ').toLowerCase().includes(search))
+  );
+
+  renderTable('dataTable', [
+    { label: 'ID',          value: r => r.id, num: true, sortValue: r => Number(r.id) },
+    { label: 'Type',        value: r => r.type, render: r => typeTag(r.type) },
+    { label: 'Wave',        value: r => r.wave },
+    { label: 'Iteration',   value: r => r.iteration, num: true },
+    { label: 'Week',        value: r => r.week, sortValue: r => r.weekStart },
+    { label: 'Open',        value: r => formatDate(r.open),  sortValue: r => r.open },
+    { label: 'Close',       value: r => formatDate(r.close), sortValue: r => r.close },
+    { label: 'Cycle time (days)', value: r => r.ct, num: true },
+    { label: 'Story points',      value: r => r.effort ?? '–', num: true, sortValue: r => r.effort ?? -1 }
+  ], rows);
+}
+
+/* =========================================================
+   TAB: THROUGHPUT – how many items are finished per week
+   ========================================================= */
+
+/** For every week: number of items closed, split by type. Weeks with 0 items are included. */
+function weeklyThroughput(weeks, items) {
+  return weeks.map(w => {
+    const inWeek = items.filter(i => i.week === w.name);
+    return {
+      week:    w,
+      total:   inWeek.length,
+      us:      inWeek.filter(i => i.type === 'US').length,
+      defects: inWeek.filter(i => i.type === 'Defect').length
+    };
+  });
+}
+
+function renderThroughput() {
+  const { weeks, items } = filtered();
+  const tp = weeklyThroughput(weeks, items);
+  const totals = tp.map(t => t.total);
+  const avg = mean(totals);
+
+  renderKpis('tpKpis', [
+    { label: 'Average per week', value: round(avg), hint: 'items closed' },
+    { label: 'Median per week',  value: median(totals) },
+    { label: 'Best week',        value: Math.max(...totals), color: 'teal' },
+    { label: 'Weeks with zero',  value: totals.filter(t => t === 0).length, color: 'amber' },
+    { label: 'Total finished',   value: sum(totals) }
+  ]);
+
+  const labels = tp.map(t => t.week.name);
+
+  // Weekly stacked bars + average line
+  drawChart('tpWeekChart', {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'User Stories', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's' },
+        { label: 'Defects',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's' },
+        referenceLine('Average (' + round(avg) + ')', avg, labels.length, COLORS.amber)
+      ]
+    },
+    options: {
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Items' } } },
+      plugins: { tooltip: { callbacks: { afterTitle: ctx => formatDate(tp[ctx[0].dataIndex].week.start) } } }
+    }
+  });
+
+  // Per iteration
+  const iterations = iterationsOf(weeks);
+  drawChart('tpIterChart', {
+    type: 'bar',
+    data: {
+      labels: iterations.map(i => 'Iteration ' + i),
+      datasets: [
+        { label: 'User Stories', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's' },
+        { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's' }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  // Running total
+  let running = 0;
+  drawChart('tpCumChart', {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Items finished (cumulative)',
+        data: totals.map(t => (running += t)),
+        borderColor: COLORS.teal,
+        backgroundColor: 'rgba(42,157,143,.15)',
+        fill: true,
+        tension: 0.2
+      }]
+    },
+    options: { scales: { y: { beginAtZero: true } } }
+  });
+}
+
+/* =========================================================
+   TAB: MONTE CARLO – forecasting from past weekly throughput
+   ========================================================= */
+document.getElementById('mcRun').addEventListener('click', () => state.data && renderMonteCarlo());
+
+function renderMonteCarlo() {
+  // Read the settings (with sensible limits).
+  const type    = document.getElementById('mcType').value;
+  const runs    = clamp(document.getElementById('mcRuns').value, 1000, 100000, 10000);
+  const weeksA  = clamp(document.getElementById('mcWeeks').value, 1, 104, 4);
+  const backlog = clamp(document.getElementById('mcBacklog').value, 1, 5000, 20);
+  document.getElementById('mcWeeksLabel').textContent = weeksA;
+  document.getElementById('mcBacklogLabel').textContent = backlog;
+
+  const { weeks, items } = filtered();
+  const relevant = type === 'US' ? items.filter(i => i.type === 'US') : items;
+
+  // The "samples" are the real weekly throughput values, e.g. [0, 1, 0, 4, 4, 4, …]
+  const samples = weeklyThroughput(weeks, relevant).map(t => t.total);
+  const pick = () => samples[Math.floor(Math.random() * samples.length)];
+
+  if (!samples.length || sum(samples) === 0) {
+    renderKpis('mcHowManyKpis', [{ label: 'Not enough data', value: '–', hint: 'No items finished in the selected weeks', color: 'red' }]);
+    renderKpis('mcWhenKpis', []);
+    return;
+  }
+
+  // --- Question A: how many items in the next N weeks? ---
+  // Each simulation: pick N random past weeks and add up their throughput.
+  const howMany = [];
+  for (let r = 0; r < runs; r++) {
+    let total = 0;
+    for (let w = 0; w < weeksA; w++) total += pick();
+    howMany.push(total);
+  }
+
+  // "85% confidence" means 85% of simulations reached AT LEAST this many items,
+  // so we read the 15th percentile (and 5th for 95%, 50th for 50%).
+  renderKpis('mcHowManyKpis', [
+    { label: '50% likely', value: '≥ ' + percentile(howMany, 50), hint: 'items', color: 'teal' },
+    { label: '85% likely', value: '≥ ' + percentile(howMany, 15), hint: 'items – recommended', color: 'amber' },
+    { label: '95% likely', value: '≥ ' + percentile(howMany, 5),  hint: 'items', color: 'red' }
+  ]);
+  const histA = histogram(howMany);
+  drawChart('mcHowManyChart', {
+    type: 'bar',
+    data: {
+      labels: histA.labels,
+      datasets: [{ label: 'Simulations', data: histA.counts, backgroundColor: COLORS.blue }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: `Items finished in ${weeksA} weeks` } },
+        y: { title: { display: true, text: 'Number of simulations' } }
+      }
+    }
+  });
+
+  // --- Question B: how many weeks to finish X items? ---
+  // Each simulation: keep picking random past weeks until the backlog is done.
+  const MAX_WEEKS = 520; // safety stop (10 years)
+  const howLong = [];
+  for (let r = 0; r < runs; r++) {
+    let done = 0, w = 0;
+    while (done < backlog && w < MAX_WEEKS) { done += pick(); w++; }
+    howLong.push(w);
+  }
+
+  // For "when", 85% confidence = 85th percentile (85% of simulations finished by then).
+  const lastWeekEnd = weeks.length ? weeks[weeks.length - 1].end : null;
+  const dateFor = n => lastWeekEnd ? formatDate(addDays(lastWeekEnd, n * 7)) : '';
+  const tiles = [[50, 'teal'], [85, 'amber'], [95, 'red']].map(([p, color]) => {
+    const n = percentile(howLong, p);
+    return { label: p + '% likely', value: n + ' weeks', hint: 'by ' + dateFor(n) + (p === 85 ? ' – recommended' : ''), color };
+  });
+  renderKpis('mcWhenKpis', tiles);
+
+  const histB = histogram(howLong);
+  drawChart('mcWhenChart', {
+    type: 'bar',
+    data: {
+      labels: histB.labels,
+      datasets: [{ label: 'Simulations', data: histB.counts, backgroundColor: COLORS.teal }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { afterTitle: ctx => 'Finish by ' + dateFor(histB.labels[ctx[0].dataIndex]) } }
+      },
+      scales: {
+        x: { title: { display: true, text: `Weeks needed (counting from ${lastWeekEnd ? formatDate(lastWeekEnd) : 'last week'})` } },
+        y: { title: { display: true, text: 'Number of simulations' } }
+      }
+    }
+  });
+}
+
+/** Turn an input value into a whole number between min and max. */
+function clamp(value, min, max, fallback) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : fallback;
+}
+
+/* =========================================================
+   TAB: CYCLE TIME – how long items take from Open to Close
+   ========================================================= */
+function renderCycleTime() {
+  const { weeks, items } = filtered();
+  const done = items.filter(i => i.ct !== null && i.close);
+  const cts = done.map(i => i.ct);
+  const p50 = percentile(cts, 50), p85 = percentile(cts, 85), p95 = percentile(cts, 95);
+
+  renderKpis('ctKpis', [
+    { label: 'Average',          value: round(mean(cts)) + ' d' },
+    { label: '50th percentile',  value: p50 + ' d', hint: 'half of items finish within', color: 'teal' },
+    { label: '85th percentile',  value: p85 + ' d', hint: 'typical service level', color: 'amber' },
+    { label: '95th percentile',  value: p95 + ' d', color: 'red' },
+    { label: 'Longest',          value: Math.max(...cts) + ' d' }
+  ]);
+
+  // Scatterplot: x = close date, y = cycle time, one series per type.
+  const toPoint = i => ({ x: i.close.getTime(), y: i.ct, id: i.id });
+  const xs = done.map(i => i.close.getTime());
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const pLine = (label, value, color) => ({
+    type: 'line', label: `${label} (${value} d)`,
+    data: [{ x: xMin, y: value }, { x: xMax, y: value }],
+    borderColor: color, borderDash: [6, 4], borderWidth: 2, pointRadius: 0
+  });
+
+  drawChart('ctScatter', {
+    type: 'scatter',
+    data: {
+      datasets: [
+        { label: 'User Stories', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
+        { label: 'Defects', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
+        pLine('50th', p50, COLORS.teal),
+        pLine('85th', p85, COLORS.amber),
+        pLine('95th', p95, COLORS.red)
+      ]
+    },
+    options: {
+      scales: {
+        x: { type: 'linear', ticks: { callback: v => formatShortDate(new Date(v)) }, title: { display: true, text: 'Close date' } },
+        y: { beginAtZero: true, title: { display: true, text: 'Cycle time (days)' } }
+      },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: ctx => ctx.raw.id
+              ? `#${ctx.raw.id}: ${ctx.raw.y} days (closed ${formatDate(new Date(ctx.raw.x))})`
+              : ctx.dataset.label
+          }
+        }
+      }
+    }
+  });
+
+  // Histogram in 5-day ranges
+  const hist = binnedHistogram(cts, 5);
+  drawChart('ctHist', {
+    type: 'bar',
+    data: { labels: hist.labels, datasets: [{ label: 'Items', data: hist.counts, backgroundColor: COLORS.blue }] },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { title: { display: true, text: 'Cycle time (days)' } },
+        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Items' } }
+      }
+    }
+  });
+
+  // Average and median per iteration
+  const iterations = iterationsOf(weeks);
+  const ctOfIter = n => done.filter(i => i.iteration === n).map(i => i.ct);
+  drawChart('ctIter', {
+    type: 'bar',
+    data: {
+      labels: iterations.map(i => 'Iteration ' + i),
+      datasets: [
+        { label: 'Average', data: iterations.map(n => round(mean(ctOfIter(n)))), backgroundColor: COLORS.blue },
+        { label: 'Median',  data: iterations.map(n => median(ctOfIter(n))), backgroundColor: COLORS.light }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true, title: { display: true, text: 'Days' } } } }
+  });
+
+  // Statistics table
+  const groups = [
+    { name: 'All items',    list: cts },
+    { name: 'User Stories', list: done.filter(i => i.type === 'US').map(i => i.ct) },
+    { name: 'Defects',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
+  ];
+  renderTable('ctTable', statColumns('Group'), groups);
+}
+
+/** Standard columns for a statistics table (count, min, average, percentiles, max). */
+function statColumns(firstLabel) {
+  const safe = (fn) => r => (r.list.length ? fn(r.list) : '–');
+  return [
+    { label: firstLabel, value: r => r.name, sortValue: r => r.sort ?? r.name },
+    { label: 'Items',   value: r => r.list.length, num: true },
+    { label: 'Min',     value: safe(l => Math.min(...l)), num: true },
+    { label: 'Average', value: safe(l => round(mean(l))), num: true },
+    { label: 'Median',  value: safe(l => percentile(l, 50)), num: true },
+    { label: '85th %',  value: safe(l => percentile(l, 85)), num: true },
+    { label: '95th %',  value: safe(l => percentile(l, 95)), num: true },
+    { label: 'Max',     value: safe(l => Math.max(...l)), num: true }
+  ];
+}
+
+/* =========================================================
+   TAB: STORY POINTS vs CYCLE TIME – do estimates predict duration?
+   ========================================================= */
+function renderStoryPoints() {
+  const { items } = filtered();
+  const stories   = items.filter(i => i.type === 'US' && i.ct !== null);
+  const estimated = stories.filter(i => i.effort !== null);
+  const r = pearson(estimated.map(i => i.effort), estimated.map(i => i.ct));
+
+  renderKpis('spKpis', [
+    { label: 'Estimated stories', value: estimated.length, hint: `${stories.length - estimated.length} without estimate` },
+    { label: 'Correlation (r)',   value: round(r, 2), hint: describeCorrelation(r), color: Math.abs(r) < 0.3 ? 'amber' : 'teal' },
+    { label: 'Explained by size', value: Math.round(r * r * 100) + '%', hint: 'of cycle-time variation (r²)' },
+    { label: 'Avg days per point', value: round(sum(estimated.map(i => i.ct)) / (sum(estimated.map(i => i.effort)) || 1)) }
+  ]);
+
+  // Scatter: small sideways offset ("jitter") so stacked dots with equal values stay visible.
+  const sizes = [...new Set(estimated.map(i => i.effort))].sort((a, b) => a - b);
+  const counter = {};
+  const points = estimated.map(i => {
+    const key = i.effort + '|' + i.ct;
+    const n = (counter[key] = (counter[key] || 0) + 1) - 1;
+    return { x: i.effort + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.12, y: i.ct, id: i.id, sp: i.effort };
+  });
+
+  drawChart('spScatter', {
+    type: 'scatter',
+    data: { datasets: [{ label: 'User Story', data: points, backgroundColor: 'rgba(46,109,164,.7)', pointRadius: 6 }] },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `#${ctx.raw.id}: ${ctx.raw.sp} SP, ${ctx.raw.y} days` } }
+      },
+      scales: {
+        x: { type: 'linear', min: 0, ticks: { stepSize: 1 }, title: { display: true, text: 'Story points' } },
+        y: { beginAtZero: true, title: { display: true, text: 'Cycle time (days)' } }
+      }
+    }
+  });
+
+  // Median and 85th percentile per size
+  const ctFor = sp => estimated.filter(i => i.effort === sp).map(i => i.ct);
+  drawChart('spBar', {
+    type: 'bar',
+    data: {
+      labels: sizes.map(s => s + ' SP'),
+      datasets: [
+        { label: 'Median',          data: sizes.map(s => percentile(ctFor(s), 50)), backgroundColor: COLORS.blue },
+        { label: '85th percentile', data: sizes.map(s => percentile(ctFor(s), 85)), backgroundColor: COLORS.amber }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true, title: { display: true, text: 'Days' } } } }
+  });
+
+  renderTable('spTable', statColumns('Story points'),
+    sizes.map(s => ({ name: s + ' SP', sort: s, list: ctFor(s) })));
+}
+
+/* =========================================================
+   TAB: PBI ANALYSIS – User Stories: velocity, size, waves
+   ========================================================= */
+function renderPbi() {
+  const { weeks, items } = filtered();
+  const pbis = items.filter(i => i.type === 'US');
+  const points = pbis.map(i => i.effort || 0);
+  const iterations = iterationsOf(weeks);
+  const spPerIter = iterations.map(n => sum(pbis.filter(i => i.iteration === n).map(i => i.effort || 0)));
+
+  renderKpis('pbiKpis', [
+    { label: 'PBIs delivered',      value: pbis.length },
+    { label: 'Story points',        value: sum(points), color: 'teal' },
+    { label: 'Avg size',            value: round(mean(pbis.filter(i => i.effort !== null).map(i => i.effort))) + ' SP' },
+    { label: 'Avg velocity',        value: round(mean(spPerIter)) + ' SP', hint: 'per iteration' },
+    { label: 'Median cycle time',   value: median(pbis.map(i => i.ct).filter(v => v !== null)) + ' d', color: 'amber' }
+  ]);
+
+  // Velocity: story points (bars) + number of PBIs (line, right axis)
+  const avgVelocity = mean(spPerIter);
+  drawChart('pbiVelocity', {
+    type: 'bar',
+    data: {
+      labels: iterations.map(i => 'Iteration ' + i),
+      datasets: [
+        { label: 'Story points', data: spPerIter, backgroundColor: COLORS.blue, yAxisID: 'y' },
+        { type: 'line', label: 'PBIs', data: iterations.map(n => pbis.filter(i => i.iteration === n).length),
+          borderColor: COLORS.teal, backgroundColor: COLORS.teal, yAxisID: 'y2', tension: 0.2, order: -1 },
+        { ...referenceLine('Avg velocity (' + round(avgVelocity) + ')', avgVelocity, iterations.length, COLORS.amber), yAxisID: 'y' }
+      ]
+    },
+    options: {
+      scales: {
+        y:  { beginAtZero: true, title: { display: true, text: 'Story points' } },
+        y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'PBIs' } }
+      }
+    }
+  });
+
+  // How many stories of each size
+  const sizes = [...new Set(pbis.filter(i => i.effort !== null).map(i => i.effort))].sort((a, b) => a - b);
+  const labels = sizes.map(s => s + ' SP');
+  const counts = sizes.map(s => pbis.filter(i => i.effort === s).length);
+  const unestimated = pbis.filter(i => i.effort === null).length;
+  if (unestimated) { labels.push('No estimate'); counts.push(unestimated); }
+  drawChart('pbiSize', {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'PBIs', data: counts, backgroundColor: COLORS.teal }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  // By wave: PBIs and story points
+  const waves = wavesOf(weeks);
+  drawChart('pbiWave', {
+    type: 'bar',
+    data: {
+      labels: waves,
+      datasets: [
+        { label: 'PBIs',         data: waves.map(w => pbis.filter(i => i.wave === w).length), backgroundColor: COLORS.navy },
+        { label: 'Story points', data: waves.map(w => sum(pbis.filter(i => i.wave === w).map(i => i.effort || 0))), backgroundColor: COLORS.light }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true } } }
+  });
+
+  // Top 10 by cycle time
+  const top = [...pbis].filter(i => i.ct !== null).sort((a, b) => b.ct - a.ct).slice(0, 10);
+  renderTable('pbiTop', [
+    { label: 'ID',     value: r => r.id, num: true, sortValue: r => Number(r.id) },
+    { label: 'Wave',   value: r => r.wave },
+    { label: 'Open',   value: r => formatDate(r.open),  sortValue: r => r.open },
+    { label: 'Close',  value: r => formatDate(r.close), sortValue: r => r.close },
+    { label: 'Days',   value: r => r.ct, num: true },
+    { label: 'SP',     value: r => r.effort ?? '–', num: true, sortValue: r => r.effort ?? -1 }
+  ], top);
+}
+
+/* =========================================================
+   TAB: BUGS – defect volume, share and speed
+   ========================================================= */
+function renderBugs() {
+  const { weeks, items } = filtered();
+  const bugs = items.filter(i => i.type === 'Defect');
+  const bugCt = bugs.map(i => i.ct).filter(v => v !== null);
+  const usCt  = items.filter(i => i.type === 'US').map(i => i.ct).filter(v => v !== null);
+
+  renderKpis('bugKpis', [
+    { label: 'Defects closed',     value: bugs.length, color: 'red' },
+    { label: 'Defect share',       value: (items.length ? Math.round(bugs.length / items.length * 100) : 0) + '%', hint: 'of all finished items' },
+    { label: 'Median defect CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', color: 'amber', hint: 'User Stories: ' + median(usCt) + ' d' },
+    { label: '85th % defect CT',   value: (bugCt.length ? percentile(bugCt, 85) : '–') + ' d' },
+    { label: 'Weeks with defects', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length, color: 'teal' }
+  ]);
+
+  const tp = weeklyThroughput(weeks, items);
+  drawChart('bugWeek', {
+    type: 'bar',
+    data: {
+      labels: tp.map(t => t.week.name),
+      datasets: [{ label: 'Defects', data: tp.map(t => t.defects), backgroundColor: COLORS.red }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+
+  // Per wave: stacked US vs defects; tooltip shows the defect percentage.
+  const waves = wavesOf(weeks);
+  const usPerWave  = waves.map(w => items.filter(i => i.wave === w && i.type === 'US').length);
+  const bugPerWave = waves.map(w => bugs.filter(i => i.wave === w).length);
+  drawChart('bugWave', {
+    type: 'bar',
+    data: {
+      labels: waves,
+      datasets: [
+        { label: 'User Stories', data: usPerWave,  backgroundColor: COLORS.blue, stack: 's' },
+        { label: 'Defects',      data: bugPerWave, backgroundColor: COLORS.red,  stack: 's' }
+      ]
+    },
+    options: {
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            footer: ctx => {
+              const i = ctx[0].dataIndex, total = usPerWave[i] + bugPerWave[i];
+              return 'Defect share: ' + (total ? Math.round(bugPerWave[i] / total * 100) : 0) + '%';
+            }
+          }
+        }
+      }
+    }
+  });
+
+  renderTable('bugTable', [
+    { label: 'ID',        value: r => r.id, num: true, sortValue: r => Number(r.id) },
+    { label: 'Wave',      value: r => r.wave },
+    { label: 'Iteration', value: r => r.iteration, num: true },
+    { label: 'Week',      value: r => r.week, sortValue: r => r.weekStart },
+    { label: 'Open',      value: r => formatDate(r.open),  sortValue: r => r.open },
+    { label: 'Close',     value: r => formatDate(r.close), sortValue: r => r.close },
+    { label: 'Cycle time (days)', value: r => r.ct, num: true }
+  ], bugs);
+}
+
+/* Start on the Data tab. */
+renderCurrentTab();

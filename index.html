@@ -1,1 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <!--
+    PRIVACY GUARD (Content-Security-Policy)
+    - connect-src 'none'  -> the page is NOT allowed to send any network request
+                             (no fetch, no upload, no analytics). Your Excel data
+                             physically cannot leave the browser.
+    - script-src 'self'   -> only the script files in this folder may run
+                             (no external/CDN code).
+  -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+
+  <title>Delivery Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ===== Top header ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">▦</span>
+      <div>
+        <h1>Delivery Dashboard</h1>
+        <p class="subtitle">Flow metrics &amp; forecasting</p>
+      </div>
+    </div>
+
+    <!-- Global filter: applies to every tab -->
+    <div class="global-controls">
+      <label for="waveFilter">Wave</label>
+      <select id="waveFilter" disabled>
+        <option value="ALL">All waves</option>
+      </select>
+      <span id="fileBadge" class="file-badge">No file loaded</span>
+    </div>
+  </header>
+
+  <!-- ===== Tab buttons ===== -->
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="data">Data</button>
+    <button class="tab" data-tab="throughput">Throughput</button>
+    <button class="tab" data-tab="montecarlo">Monte Carlo</button>
+    <button class="tab" data-tab="cycletime">Cycle Time</button>
+    <button class="tab" data-tab="spct">Story Points vs Cycle Time</button>
+    <button class="tab" data-tab="pbi">PBI Analysis</button>
+    <button class="tab" data-tab="bugs">Bugs</button>
+  </nav>
+
+  <main>
+
+    <!-- ================= TAB: DATA ================= -->
+    <section class="panel active" id="tab-data">
+      <div class="card">
+        <h2>Load your Excel file</h2>
+        <p class="muted">
+          🔒 The file is read <strong>only inside your browser</strong>. Nothing is uploaded or saved —
+          refreshing the page clears everything.
+        </p>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <input type="file" id="fileInput" accept=".xlsx,.xls">
+          <span class="dropzone-icon">⇪</span>
+          <span><strong>Click to choose</strong> or drag &amp; drop <em>Project_updated.xlsx</em> here</span>
+          <span class="muted small">Expected columns: Wave, Iteration, Week, Week start, Week end, Type, ID, Open, Close, CT, Effort</span>
+        </label>
+        <p id="loadMessage" class="message"></p>
+      </div>
+
+      <div class="kpis" id="dataKpis"></div>
+
+      <div class="card" id="dataTableCard" hidden>
+        <div class="card-head">
+          <h2>Work items</h2>
+          <div class="inline-controls">
+            <input type="search" id="tableSearch" placeholder="Search…">
+            <select id="tableType">
+              <option value="ALL">All types</option>
+              <option value="US">User Stories</option>
+              <option value="Defect">Defects</option>
+            </select>
+          </div>
+        </div>
+        <p class="muted small">Click a column header to sort.</p>
+        <div class="table-wrap"><table id="dataTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: THROUGHPUT ================= -->
+    <section class="panel" id="tab-throughput">
+      <div class="kpis" id="tpKpis"></div>
+      <div class="card">
+        <h2>Items finished per week</h2>
+        <p class="muted small">Throughput = number of work items closed in a week. Dashed line = average.</p>
+        <div class="chart-box"><canvas id="tpWeekChart"></canvas></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Items finished per iteration</h2>
+          <div class="chart-box"><canvas id="tpIterChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Cumulative items finished</h2>
+          <div class="chart-box"><canvas id="tpCumChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: MONTE CARLO ================= -->
+    <section class="panel" id="tab-montecarlo">
+      <div class="card">
+        <h2>Forecast settings</h2>
+        <p class="muted small">
+          Monte Carlo replays your real weekly throughput thousands of times in random order
+          to show the range of likely outcomes.
+        </p>
+        <div class="form-row">
+          <label>Count items of type
+            <select id="mcType">
+              <option value="ALL">All items</option>
+              <option value="US">User Stories only</option>
+            </select>
+          </label>
+          <label>Number of simulations
+            <input type="number" id="mcRuns" value="10000" min="1000" max="100000" step="1000">
+          </label>
+          <label>Question A – weeks ahead
+            <input type="number" id="mcWeeks" value="4" min="1" max="104">
+          </label>
+          <label>Question B – items remaining
+            <input type="number" id="mcBacklog" value="20" min="1" max="5000">
+          </label>
+          <button class="btn" id="mcRun">Run simulation</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>A. How many items in the next <span id="mcWeeksLabel">4</span> weeks?</h2>
+          <div class="kpis compact" id="mcHowManyKpis"></div>
+          <div class="chart-box"><canvas id="mcHowManyChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>B. When will <span id="mcBacklogLabel">20</span> items be done?</h2>
+          <div class="kpis compact" id="mcWhenKpis"></div>
+          <div class="chart-box"><canvas id="mcWhenChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: CYCLE TIME ================= -->
+    <section class="panel" id="tab-cycletime">
+      <div class="kpis" id="ctKpis"></div>
+      <div class="card">
+        <h2>Cycle time scatterplot</h2>
+        <p class="muted small">Each dot is one finished item (calendar days from Open to Close, inclusive). Lines show the 50th / 85th / 95th percentile.</p>
+        <div class="chart-box tall"><canvas id="ctScatter"></canvas></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Cycle time distribution</h2>
+          <div class="chart-box"><canvas id="ctHist"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Average cycle time per iteration</h2>
+          <div class="chart-box"><canvas id="ctIter"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Statistics by type</h2>
+        <div class="table-wrap"><table id="ctTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: STORY POINTS vs CYCLE TIME ================= -->
+    <section class="panel" id="tab-spct">
+      <div class="kpis" id="spKpis"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Story points vs cycle time</h2>
+          <p class="muted small">Each dot is one User Story. If estimates predicted duration, dots would rise from left to right.</p>
+          <div class="chart-box"><canvas id="spScatter"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Cycle time by story-point size</h2>
+          <p class="muted small">Median and 85th percentile cycle time for each estimate.</p>
+          <div class="chart-box"><canvas id="spBar"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Details per story-point value</h2>
+        <div class="table-wrap"><table id="spTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: PBI ANALYSIS ================= -->
+    <section class="panel" id="tab-pbi">
+      <p class="muted small">PBI = Product Backlog Item. This tab looks at User Stories (Type “US”).</p>
+      <div class="kpis" id="pbiKpis"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Velocity – story points per iteration</h2>
+          <div class="chart-box"><canvas id="pbiVelocity"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Story size distribution</h2>
+          <div class="chart-box"><canvas id="pbiSize"></canvas></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Delivery by wave</h2>
+          <div class="chart-box"><canvas id="pbiWave"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Longest-running PBIs (top 10)</h2>
+          <div class="table-wrap"><table id="pbiTop"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB: BUGS ================= -->
+    <section class="panel" id="tab-bugs">
+      <div class="kpis" id="bugKpis"></div>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Defects closed per week</h2>
+          <div class="chart-box"><canvas id="bugWeek"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Defects vs User Stories by wave</h2>
+          <div class="chart-box"><canvas id="bugWave"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Defect list</h2>
+        <div class="table-wrap"><table id="bugTable"></table></div>
+      </div>
+    </section>
+
+    <!-- Shown on analysis tabs while no file is loaded -->
+    <div class="empty-state" id="emptyState" hidden>
+      <span class="empty-icon">📂</span>
+      <p>Load an Excel file on the <a href="#" id="goToData">Data</a> tab to see this analysis.</p>
+    </div>
+
+  </main>
+
+  <footer class="footer">Runs 100% in your browser · no server · no data storage</footer>
+
+  <!-- Libraries (stored locally in /vendor, so no internet connection is needed) -->
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+
+  <!-- Our own code -->
+  <script src="js/utils.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
