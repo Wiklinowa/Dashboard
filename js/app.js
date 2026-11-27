@@ -202,9 +202,11 @@ document.getElementById('tpIteration').addEventListener('change', () => {
   renderThroughput();
 });
 document.getElementById('tpWeek').addEventListener('change', () => renderThroughput());
+document.getElementById('tpType').addEventListener('change', () => renderThroughput());
 document.getElementById('tpReset').addEventListener('click', () => {
   document.getElementById('tpIteration').value = 'ALL';
   document.getElementById('tpWeek').value = 'ALL';
+  document.getElementById('tpType').value = 'ALL';
   renderThroughput();
 });
 
@@ -240,8 +242,16 @@ function throughputSelection() {
     weeksInIteration.map(w => ({ value: w.name, text: w.name + ' (' + formatShortDate(w.start) + ')' })));
   const chosenWeeks = week === 'ALL' ? weeksInIteration : weeksInIteration.filter(w => w.name === week);
 
+  // Type filter: count only User Stories or only Defects.
+  // Weeks stay in the list even if they have 0 items of that type – this keeps the Average honest.
+  const type = document.getElementById('tpType').value;
+
   const weekNames = new Set(chosenWeeks.map(w => w.name));
-  return { weeks: chosenWeeks, items: items.filter(i => weekNames.has(i.week)) };
+  return {
+    weeks: chosenWeeks,
+    type,
+    items: items.filter(i => weekNames.has(i.week) && (type === 'ALL' || i.type === type))
+  };
 }
 
 /**
@@ -259,13 +269,16 @@ function iterationGroups(weeks) {
 }
 
 function renderThroughput() {
-  const { weeks, items } = throughputSelection();
+  const { weeks, items, type } = throughputSelection();
+  const typeName = type === 'US' ? 'User Stories' : type === 'Defect' ? 'Defects' : 'items';
+  // Only show the bar series for the chosen type(s).
+  const showUS = type !== 'Defect', showDefects = type !== 'US';
   const tp = weeklyThroughput(weeks, items);
   const totals = tp.map(t => t.total);
   const avg = mean(totals);
 
   renderKpis('tpKpis', [
-    { label: 'Average per week', value: round(avg), hint: 'items closed' },
+    { label: 'Average per week', value: round(avg), hint: typeName + ' closed' },
     { label: 'Median per week',  value: median(totals) },
     { label: 'Best week',        value: Math.max(...totals), color: 'teal' },
     { label: 'Weeks with zero',  value: totals.filter(t => t === 0).length, color: 'amber' },
@@ -280,10 +293,10 @@ function renderThroughput() {
     data: {
       labels,
       datasets: [
-        { label: 'User Stories', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
-        { label: 'Defects',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 },
-        referenceLine('Average (' + round(avg) + ')', avg, labels.length, COLORS.amber)
-      ]
+        showUS && { label: 'User Stories', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
+        showDefects && { label: 'Defects',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 },
+        referenceLine('Average ' + typeName + ' (' + round(avg) + ')', avg, labels.length, COLORS.amber)
+      ].filter(Boolean) // drop the hidden series
     },
     plugins: [iterationBrackets],
     options: {
@@ -313,9 +326,9 @@ function renderThroughput() {
     data: {
       labels: iterations.map(i => 'Iteration ' + i),
       datasets: [
-        { label: 'User Stories', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
-        { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
-      ]
+        showUS && { label: 'User Stories', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
+        showDefects && { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
+      ].filter(Boolean)
     },
     options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
   });
@@ -327,7 +340,7 @@ function renderThroughput() {
     data: {
       labels,
       datasets: [{
-        label: 'Items finished (cumulative)',
+        label: typeName.charAt(0).toUpperCase() + typeName.slice(1) + ' finished (cumulative)',
         data: totals.map(t => (running += t)),
         borderColor: COLORS.teal,
         backgroundColor: 'rgba(42,157,143,.15)',
