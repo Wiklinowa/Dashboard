@@ -24,6 +24,12 @@ const STATUS_COLORS = {
   'Business Validation': '#7B5EA7'   // purple
 };
 
+// Flow efficiency: share of status days in which the PBI was actively worked on.
+// Active = Committed + Testing. Waiting = Blocked + Business Validation.
+const ACTIVE_STATUSES = ['Committed', 'Testing'];
+const flowEfficiency = (days, total) => (total ? Math.round(100 * sum(ACTIVE_STATUSES.map(s => days[s])) / total) : null);
+const pctText = v => (v === null ? '–' : v + '%');
+
 /** Whole calendar days between two UTC dates. */
 const daysBetween = (from, to) => Math.round((to - from) / DAY_MS);
 
@@ -139,6 +145,7 @@ function buildItemAnalysis() {
       effort: item.effort, ct: item.ct, close: item.close,
       segments, days, totalDays,
       blockedDays: days['Blocked'],
+      flowEff: flowEfficiency(days, totalDays),
       reason: blockedReasons.length ? blockedReasons.join(', ') : (anyReason ? anyReason.reason : ''),
       doneDate: endDate,
       hasDone: doneIndex >= 0,
@@ -232,6 +239,7 @@ function renderItemAnalysis() {
   renderAverageDays(groups);
   renderTimeline(shown, sle);
   renderItemDetail(shown, sle);
+  renderCfd(shown, weeks);
 }
 
 /** KPI cards: number of PBIs, median CT, SLE, total days, % time Blocked. */
@@ -245,7 +253,10 @@ function renderItemKpis(shown, sle) {
     { label: 'SLE (P85)', value: sle + ' d', hint: '85% of all PBIs finish within', color: 'amber' },
     { label: 'Total days', value: totalDays, hint: 'sum of all status days' },
     { label: '% time Blocked', value: totalDays ? round(100 * blocked / totalDays) + '%' : '–',
-      hint: blocked + ' blocked days', color: 'red' }
+      hint: blocked + ' blocked days', color: 'red' },
+    { label: 'Flow efficiency', value: pctText(flowEfficiency(
+        Object.fromEntries(STATUSES.map(s => [s, sum(shown.map(p => p.days[s]))])), totalDays)),
+      hint: 'active days (Committed + Testing)', color: 'teal' }
   ]);
 }
 
@@ -374,9 +385,10 @@ function renderAverageDays(groups) {
     }
   });
 
-  fillSimpleTable('iaAvgTable', ['Iteration', 'PBIs', ...STATUSES, 'Total'],
+  fillSimpleTable('iaAvgTable', ['Iteration', 'PBIs', ...STATUSES, 'Total', 'Flow efficiency'],
     groups.map(g => ['Iteration ' + g.iteration, String(g.count),
-      ...STATUSES.map(s => String(avg(g, s))), String(round(g.total / g.count))]));
+      ...STATUSES.map(s => String(avg(g, s))), String(round(g.total / g.count)),
+      pctText(flowEfficiency(g.days, g.total))]));
 }
 
 /* ---------- 4. PBI timeline (Gantt-style, plain HTML) ---------- */
@@ -433,7 +445,7 @@ function renderTimeline(shown, sle) {
   const axis = el('div', 'tl-axis');
   ticks.forEach(t => { const s = el('span', '', formatShortDate(t)); s.style.left = pos(t); axis.append(s); });
   head.append(el('div', '', 'PBI'), axis, el('div', 'tl-num', 'Effort'), el('div', 'tl-num', 'CT'),
-    el('div', 'tl-num', 'Blocked'), el('div', '', 'Reason'));
+    el('div', 'tl-num', 'Blocked'), el('div', 'tl-num', 'Flow eff.'), el('div', '', 'Reason'));
 
   const rows = sortPbis(shown).map(p => {
     const exceptional = p.ct !== null && p.ct > sle;
@@ -468,6 +480,7 @@ function renderTimeline(shown, sle) {
       el('div', 'tl-num', p.effort === null ? '–' : p.effort + ' SP'),
       el('div', 'tl-num', p.ct === null ? '–' : p.ct + ' d'),
       el('div', 'tl-num', p.blockedDays + ' d'),
+      el('div', 'tl-num', pctText(p.flowEff)),
       el('div', 'tl-reason', p.reason || '–'));
     if (p.reason) row.lastChild.title = p.reason;
     return row;
@@ -516,7 +529,7 @@ function renderItemDetail(shown, sle) {
   [['Type', p.type === 'US' ? 'User Story' : p.type], ['Iteration', p.iteration], ['Wave', p.wave],
    ['Effort', p.effort === null ? '–' : p.effort + ' SP'],
    ['CT', p.ct === null ? '–' : p.ct + ' days' + (p.ct > sle ? ` (above SLE of ${sle})` : '')],
-   ['Status days', p.totalDays], ['Blocked', p.blockedDays + ' days']].forEach(([k, v]) => {
+   ['Status days', p.totalDays], ['Blocked', p.blockedDays + ' days'], ['Flow efficiency', pctText(p.flowEff)]].forEach(([k, v]) => {
     const f = el('span'); f.append(el('b', '', k + ': '), document.createTextNode(v)); facts.append(f);
   });
 
@@ -541,4 +554,66 @@ function renderItemDetail(shown, sle) {
       seg ? formatDate(seg.end) + (i === p.history.length - 1 && !p.history.some(h => h.status === DONE) ? ' (Close)' : '') : '–',
       seg ? String(seg.days) : '–', e.reason || '–'];
   }));
+}
+
+/* ---------- 6. Cumulative Flow Diagram ---------- */
+
+const CFD_DONE_COLOR = '#9AA9B9';
+
+/**
+ * For every day: how many PBIs are in each status.
+ * A PBI counts as Done from its Done date (or Close when there is no Done row).
+ * Days are limited to the chosen weeks.
+ */
+function renderCfd(shown, weeks) {
+  const starts = shown.filter(p => p.segments.length).map(p => p.segments[0].start.getTime());
+  if (!starts.length || !weeks.length) { drawChart('iaCfdChart', { type: 'line', data: { labels: [], datasets: [] } }); return; }
+  const ends = shown.map(p => p.doneDate.getTime());
+  const from = Math.max(Math.min(...starts), weeks[0].start.getTime());
+  // +1 day so the last step (e.g. the final Done) is visible
+  const to = Math.min(Math.max(...ends) + DAY_MS, weekEnd(weeks[weeks.length - 1]).getTime());
+
+  const days = [];
+  for (let t = from; t <= to; t += DAY_MS) days.push(t);
+
+  // Status of one PBI on day t (null = not started yet).
+  const statusOn = (p, t) => {
+    if (t >= p.doneDate.getTime()) return DONE;
+    const seg = p.segments.find(s => t >= s.start.getTime() && t < s.end.getTime());
+    return seg ? seg.status : null;
+  };
+  const counts = days.map(t => {
+    const c = Object.fromEntries([...STATUSES, DONE].map(s => [s, 0]));
+    shown.forEach(p => { const s = statusOn(p, t); if (s) c[s]++; });
+    return c;
+  });
+
+  // Bottom to top: Done, Business Validation, Testing, Blocked, Committed.
+  const bands = [DONE, 'Business Validation', 'Testing', 'Blocked', 'Committed'];
+  drawChart('iaCfdChart', {
+    type: 'line',
+    data: {
+      labels: days.map(t => formatShortDate(new Date(t))),
+      datasets: bands.map((s, i) => {
+        const color = s === DONE ? CFD_DONE_COLOR : STATUS_COLORS[s];
+        return {
+          label: s, data: counts.map(c => c[s]),
+          borderColor: color, backgroundColor: color + 'CC',
+          fill: i === 0 ? 'origin' : '-1', pointRadius: 0, borderWidth: 1, stepped: true
+        };
+      })
+    },
+    options: {
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 14, font: { size: 13 } } },
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, title: { display: true, text: 'PBIs' } }
+      },
+      plugins: {
+        legend: { reverse: true, labels: { font: { size: 14 } } },
+        tooltip: { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }
+      }
+    }
+  });
 }

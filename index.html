@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129i">
+  <link rel="stylesheet" href="css/style.css?v=20261129j">
 </head>
 <body>
 
@@ -96,12 +96,12 @@
       <div class="kpis" id="tpKpis"></div>
       <!-- Filters for this tab only (they work together with the Wave filter at the top) -->
       <div class="card filter-bar">
-        <label>Iteration
-          <select id="tpIteration"></select>
-        </label>
-        <label>Week
-          <select id="tpWeek"></select>
-        </label>
+        <div class="filter-field">Iteration
+          <details class="multi" id="tpIteration"><summary></summary><div class="multi-panel"></div></details>
+        </div>
+        <div class="filter-field">Week
+          <details class="multi" id="tpWeek"><summary></summary><div class="multi-panel"></div></details>
+        </div>
         <label>Type
           <select id="tpType">
             <option value="ALL">All types</option>
@@ -110,6 +110,7 @@
           </select>
         </label>
         <button class="btn btn-light" id="tpReset">Show all</button>
+        <span class="filter-period" id="tpPeriod"></span>
       </div>
       <div class="card">
         <h2>Items finished per week</h2>
@@ -297,12 +298,12 @@
         <p class="muted small">One point per week: the number of items closed that week. Is the weekly delivery stable and predictable?</p>
         <div class="kpis" id="ptKpis"></div>
         <div class="card filter-bar">
-          <label>Iteration
-            <select id="ptIteration"></select>
-          </label>
-          <label>Week
-            <select id="ptWeek"></select>
-          </label>
+          <div class="filter-field">Iteration
+            <details class="multi" id="ptIteration"><summary></summary><div class="multi-panel"></div></details>
+          </div>
+          <div class="filter-field">Week
+            <details class="multi" id="ptWeek"><summary></summary><div class="multi-panel"></div></details>
+          </div>
           <label>Type
             <select id="ptType">
               <option value="ALL">All types</option>
@@ -311,6 +312,7 @@
             </select>
           </label>
           <button class="btn btn-light" id="ptReset">Show all</button>
+          <span class="filter-period" id="ptPeriod"></span>
         </div>
         <div class="card">
           <h2>Process Behaviour Chart (X)</h2>
@@ -332,12 +334,12 @@
         <p class="muted small">One point per finished item, in the order they were closed: its cycle time in days. Is the time to finish an item stable and predictable?</p>
         <div class="kpis" id="pcKpis"></div>
         <div class="card filter-bar">
-          <label>Iteration
-            <select id="pcIteration"></select>
-          </label>
-          <label>Week
-            <select id="pcWeek"></select>
-          </label>
+          <div class="filter-field">Iteration
+            <details class="multi" id="pcIteration"><summary></summary><div class="multi-panel"></div></details>
+          </div>
+          <div class="filter-field">Week
+            <details class="multi" id="pcWeek"><summary></summary><div class="multi-panel"></div></details>
+          </div>
           <label>Type
             <select id="pcType">
               <option value="ALL">All types</option>
@@ -346,6 +348,7 @@
             </select>
           </label>
           <button class="btn btn-light" id="pcReset">Show all</button>
+          <span class="filter-period" id="pcPeriod"></span>
         </div>
         <div class="card">
           <h2>Process Behaviour Chart (X)</h2>
@@ -441,6 +444,14 @@
           <div class="chart-box"><canvas id="iaAvgChart"></canvas></div>
           <div class="table-wrap"><table class="ia-table" id="iaAvgTable"></table></div>
         </div>
+
+        <!-- 6. Cumulative Flow Diagram -->
+        <div class="card">
+          <h2>Cumulative Flow Diagram</h2>
+          <p class="muted">How many PBIs were in each status on each day (from StatusLog). The bottom band (Done) only grows.
+            A widening band means work piles up in that status; a flat Done band means nothing was finished.</p>
+          <div class="chart-box tall"><canvas id="iaCfdChart"></canvas></div>
+        </div>
       </div>
     </section>
 
@@ -460,10 +471,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129i"></script>
-  <script src="js/data.js?v=20261129i"></script>
-  <script src="js/app.js?v=20261129i"></script>
-  <script src="js/pbc.js?v=20261129i"></script>
-  <script src="js/items.js?v=20261129i"></script>
+  <script src="js/utils.js?v=20261129j"></script>
+  <script src="js/data.js?v=20261129j"></script>
+  <script src="js/app.js?v=20261129j"></script>
+  <script src="js/pbc.js?v=20261129j"></script>
+  <script src="js/items.js?v=20261129j"></script>
 </body>
 </html>

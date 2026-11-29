@@ -288,7 +288,7 @@ td.num, th.num { text-align: right; }
 .sle-key { color: #111827; font-weight: 700; }
 
 /* Timeline: one grid row per PBI = label | lane | Effort | CT | Blocked | Reason */
-.timeline { --cols: minmax(220px, 300px) minmax(300px, 1fr) 64px 64px 78px minmax(140px, 220px); }
+.timeline { --cols: minmax(200px, 280px) minmax(300px, 1fr) 64px 56px 72px 76px minmax(120px, 200px); }
 .tl-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: 12px; padding: 6px 8px; border-radius: 6px; }
 .tl-head { font-size: 13px; font-weight: 700; color: var(--slate); text-transform: uppercase; letter-spacing: .03em; }
 .tl-pbi { cursor: pointer; border: 2px solid transparent; }
