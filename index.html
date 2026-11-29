@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129b">
+  <link rel="stylesheet" href="css/style.css?v=20261129c">
 </head>
 <body>
 
@@ -173,12 +173,14 @@
       <!-- Filters for this tab only (same as on Throughput; they work together with the Wave filter at the top).
            An item belongs to the week/iteration in which it was CLOSED. -->
       <div class="card filter-bar">
-        <label>Iteration
-          <select id="ctIteration"></select>
-        </label>
-        <label>Week
-          <select id="ctWeek"></select>
-        </label>
+        <!-- Iteration and Week are drop-down lists with check-boxes, so you can pick any period.
+             The options are filled in by js/app.js (function fillMulti). -->
+        <div class="filter-field">Iteration
+          <details class="multi" id="ctIteration"><summary></summary><div class="multi-panel"></div></details>
+        </div>
+        <div class="filter-field">Week
+          <details class="multi" id="ctWeek"><summary></summary><div class="multi-panel"></div></details>
+        </div>
         <label>Type
           <select id="ctType">
             <option value="ALL">All types</option>
@@ -190,6 +192,7 @@
           <select id="ctEffort"></select>
         </label>
         <button class="btn btn-light" id="ctReset">Show all</button>
+        <span class="filter-period" id="ctPeriod"></span>
       </div>
       <div class="card">
         <h2>Cycle time scatterplot</h2>
@@ -294,8 +297,8 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129b"></script>
-  <script src="js/data.js?v=20261129b"></script>
-  <script src="js/app.js?v=20261129b"></script>
+  <script src="js/utils.js?v=20261129c"></script>
+  <script src="js/data.js?v=20261129c"></script>
+  <script src="js/app.js?v=20261129c"></script>
 </body>
 </html>

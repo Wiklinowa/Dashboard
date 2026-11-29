@@ -153,6 +153,36 @@ select, input[type="number"], input[type="search"] {
 .filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding: 12px 20px; }
 .filter-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--slate); }
 .filter-bar select { min-width: 160px; }
+.filter-bar .filter-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--slate); }
+.filter-period { align-self: center; margin-left: auto; font-size: 13px; color: var(--slate); }
+
+/* Drop-down list with check-boxes (Cycle Time: Iteration / Week) */
+.multi { position: relative; min-width: 190px; font-size: 13px; color: #1F2937; }
+.multi summary {
+  list-style: none; cursor: pointer; padding: 7px 30px 7px 10px;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+}
+.multi summary::-webkit-details-marker { display: none; }
+.multi summary::after { content: "▾"; position: absolute; right: 10px; top: 7px; color: var(--slate); }
+.multi[open] summary { border-color: var(--blue); }
+.multi-panel {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 100%;
+  max-height: 320px; overflow: auto; padding: 6px 0;
+  background: #fff; border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(15, 35, 60, .15);
+}
+.multi-panel label {
+  flex-direction: row; align-items: center; gap: 8px; padding: 5px 12px;
+  font-size: 13px; color: inherit; white-space: nowrap; cursor: pointer;
+}
+.multi-panel label:hover { background: #F0F6FC; }
+.multi-actions { display: flex; gap: 6px; padding: 4px 12px 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.multi-actions button {
+  border: 0; background: none; padding: 2px 0; margin-right: 10px;
+  color: var(--blue); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.multi-actions button:hover { text-decoration: underline; }
 
 /* ---------- File drop zone ---------- */
 .dropzone {

@@ -202,6 +202,9 @@ function weeklyThroughput(weeks, items) {
    e.g. tpIteration, tpWeek, tpType, tpReset.
    The Effort filter is optional – only Cycle Time has it (ctEffort). */
 
+/** Is this filter a drop-down with check-boxes (<details class="multi">) instead of a normal <select>? */
+const isMulti = element => element.tagName === 'DETAILS';
+
 /** Connect a filter bar to the function that redraws its tab. */
 function wireFilterBar(prefix, render) {
   const iteration = document.getElementById(prefix + 'Iteration');
@@ -210,19 +213,85 @@ function wireFilterBar(prefix, render) {
   const effort    = document.getElementById(prefix + 'Effort'); // may not exist
 
   iteration.addEventListener('change', () => {
-    week.value = 'ALL'; // a new iteration -> start with all its weeks
+    if (!isMulti(week)) week.value = 'ALL'; // a new iteration -> start with all its weeks
     render();
   });
   week.addEventListener('change', () => render());
   type.addEventListener('change', () => render());
   if (effort) effort.addEventListener('change', () => render());
+  [iteration, week].filter(isMulti).forEach(multi => wireMulti(multi, render));
+
   document.getElementById(prefix + 'Reset').addEventListener('click', () => {
-    iteration.value = 'ALL';
-    week.value = 'ALL';
+    [iteration, week].forEach(e => isMulti(e) ? setAllChecked(e, true) : (e.value = 'ALL'));
     type.value = 'ALL';
     if (effort) effort.value = 'ALL';
     render();
   });
+}
+
+/* ---------- Drop-down lists with check-boxes ----------
+   Built from a plain <details> element: <summary> is the visible "button",
+   the panel below it holds "Select all" / "Clear" and one check-box per option. */
+
+function setAllChecked(multi, checked) {
+  multi.querySelectorAll('input[type=checkbox]').forEach(box => { box.checked = checked; });
+}
+
+/** "Select all" / "Clear" buttons inside the panel. */
+function wireMulti(multi, render) {
+  multi.querySelector('.multi-panel').addEventListener('click', event => {
+    const action = event.target.dataset && event.target.dataset.action;
+    if (!action) return;
+    setAllChecked(multi, action === 'all');
+    render();
+  });
+}
+
+// Close an open check-box list when clicking anywhere else (and keep only one open at a time).
+document.addEventListener('click', event => {
+  document.querySelectorAll('details.multi[open]').forEach(multi => {
+    if (!multi.contains(event.target)) multi.open = false;
+  });
+});
+
+/**
+ * Fill a check-box list with options and return the values that are ticked.
+ * Ticks the user already made are kept; options that are new in the list start ticked
+ * (e.g. ticking an iteration adds its weeks to the Week list, already ticked).
+ * options = [{ value, text }]
+ */
+function fillMulti(multiId, allText, pluralName, options) {
+  const multi = document.getElementById(multiId);
+  const panel = multi.querySelector('.multi-panel');
+  const boxes = [...panel.querySelectorAll('input[type=checkbox]')];
+  const previous = new Map(boxes.map(box => [box.value, box.checked]));
+
+  // Only rebuild when the list of options changed (so the list does not jump while you tick).
+  const sameOptions = boxes.length === options.length && options.every((o, i) => boxes[i].value === o.value);
+  if (!sameOptions) {
+    const actions = el('div', 'multi-actions');
+    const selectAll = el('button', '', 'Select all'); selectAll.type = 'button'; selectAll.dataset.action = 'all';
+    const clear     = el('button', '', 'Clear');      clear.type = 'button';     clear.dataset.action = 'none';
+    actions.append(selectAll, clear);
+    panel.replaceChildren(actions, ...options.map(o => {
+      const box = el('input');
+      box.type = 'checkbox';
+      box.value = o.value;
+      box.checked = previous.has(o.value) ? previous.get(o.value) : true;
+      const label = el('label');
+      label.append(box, document.createTextNode(o.text));
+      return label;
+    }));
+  }
+
+  // Text on the closed list: "All …", the single choice, or "3 of 8 iterations".
+  const ticked = options.filter(o => panel.querySelector(`input[value="${CSS.escape(o.value)}"]`).checked);
+  multi.querySelector('summary').textContent =
+    ticked.length === 0              ? 'None selected' :
+    ticked.length === options.length ? allText :
+    ticked.length === 1              ? ticked[0].text :
+    `${ticked.length} of ${options.length} ${pluralName}`;
+  return ticked.map(o => o.value);
 }
 
 wireFilterBar('tp', () => renderThroughput());
@@ -253,13 +322,32 @@ function fillSelect(selectId, allText, options) {
 function filterBarSelection(prefix) {
   const { weeks, items } = filtered();
 
-  const iteration = fillSelect(prefix + 'Iteration', 'All iterations',
-    iterationsOf(weeks).map(n => ({ value: String(n), text: 'Iteration ' + n })));
-  const weeksInIteration = iteration === 'ALL' ? weeks : weeks.filter(w => String(w.iteration) === iteration);
+  const iterationOptions = iterationsOf(weeks).map(n => ({ value: String(n), text: 'Iteration ' + n }));
+  const weekOptions = list => list.map(w => ({ value: w.name, text: w.name + ' (' + formatShortDate(w.start) + ')' }));
+  let chosenWeeks;
 
-  const week = fillSelect(prefix + 'Week', 'All weeks',
-    weeksInIteration.map(w => ({ value: w.name, text: w.name + ' (' + formatShortDate(w.start) + ')' })));
-  const chosenWeeks = week === 'ALL' ? weeksInIteration : weeksInIteration.filter(w => w.name === week);
+  if (isMulti(document.getElementById(prefix + 'Iteration'))) {
+    // Check-box lists: any set of iterations, then any set of their weeks.
+    const iterations = new Set(fillMulti(prefix + 'Iteration', 'All iterations', 'iterations', iterationOptions));
+    const weeksInIterations = weeks.filter(w => iterations.has(String(w.iteration)));
+    const chosen = new Set(fillMulti(prefix + 'Week', 'All weeks', 'weeks', weekOptions(weeksInIterations)));
+    chosenWeeks = weeksInIterations.filter(w => chosen.has(w.name));
+  } else {
+    // Normal lists: one iteration (or all), then one week (or all).
+    const iteration = fillSelect(prefix + 'Iteration', 'All iterations', iterationOptions);
+    const weeksInIteration = iteration === 'ALL' ? weeks : weeks.filter(w => String(w.iteration) === iteration);
+    const week = fillSelect(prefix + 'Week', 'All weeks', weekOptions(weeksInIteration));
+    chosenWeeks = week === 'ALL' ? weeksInIteration : weeksInIteration.filter(w => w.name === week);
+  }
+
+  // Show the chosen period (first to last chosen week), if this bar has a place for it.
+  const period = document.getElementById(prefix + 'Period');
+  if (period) {
+    period.textContent = chosenWeeks.length
+      ? `Period: ${formatDate(chosenWeeks[0].start)} – ${formatDate(chosenWeeks[chosenWeeks.length - 1].end || chosenWeeks[chosenWeeks.length - 1].start)}` +
+        ` (${chosenWeeks.length} week${chosenWeeks.length === 1 ? '' : 's'})`
+      : 'Period: no weeks selected';
+  }
 
   // Type filter: keep only User Stories or only Defects.
   // Weeks stay in the list even if they have 0 items of that type – this keeps averages honest.
