@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129c">
+  <link rel="stylesheet" href="css/style.css?v=20261129d">
 </head>
 <body>
 
@@ -192,11 +192,12 @@
           <select id="ctEffort"></select>
         </label>
         <button class="btn btn-light" id="ctReset">Show all</button>
+        <button class="btn btn-light" id="ctRestore" hidden></button>
         <span class="filter-period" id="ctPeriod"></span>
       </div>
       <div class="card">
         <h2>Cycle time scatterplot</h2>
-        <p class="muted small">Each dot is one finished item (calendar days from Open to Close, inclusive). Lines show the 50th / 85th / 95th percentile.</p>
+        <p class="muted small">Each dot is one finished item (calendar days from Open to Close, inclusive). Lines show the 50th / 85th / 95th percentile.<br>Double-click a dot to leave it out of the statistics (it turns into a black ✕); click the ✕ to bring it back.</p>
         <div class="chart-box tall"><canvas id="ctScatter"></canvas></div>
       </div>
       <div class="grid-2">
@@ -297,8 +298,8 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129c"></script>
-  <script src="js/data.js?v=20261129c"></script>
-  <script src="js/app.js?v=20261129c"></script>
+  <script src="js/utils.js?v=20261129d"></script>
+  <script src="js/data.js?v=20261129d"></script>
+  <script src="js/app.js?v=20261129d"></script>
 </body>
 </html>

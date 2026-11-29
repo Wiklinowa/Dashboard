@@ -11,7 +11,10 @@
 const state = {
   data: null,        // { sheetName, weeks, items } from data.js
   tab: 'data',       // the tab currently shown
-  wave: 'ALL'        // global Wave filter
+  wave: 'ALL',       // global Wave filter
+  // Cycle Time: IDs of items left out of the statistics (double-click a dot on the scatterplot).
+  // Kept in memory only – loading a file or reloading the page starts fresh.
+  ctExcluded: new Set()
 };
 
 /** Weeks and items after applying the Wave filter. */
@@ -60,6 +63,7 @@ async function loadFile(file) {
   msg.textContent = 'Reading ' + file.name + '…';
   try {
     state.data = await readExcelFile(file);
+    state.ctExcluded.clear();
     if (!state.data.items.length) throw new Error('No work items (rows with an ID) were found.');
 
     msg.className = 'message ok';
@@ -581,34 +585,50 @@ function clamp(value, min, max, fallback) {
 /* =========================================================
    TAB: CYCLE TIME – how long items take from Open to Close
    ========================================================= */
+const isExcluded = item => state.ctExcluded.has(String(item.id));
+
+// Redraw without animation (used after excluding/restoring a dot, so the other dots stay still).
+let ctQuiet = false;
+function renderCycleTimeQuietly() {
+  ctQuiet = true;
+  try { renderCycleTime(); } finally { ctQuiet = false; }
+}
+
 function renderCycleTime() {
   const { weeks, items, type } = filterBarSelection('ct');
-  const done = items.filter(i => i.ct !== null && i.close);
+  const finished = items.filter(i => i.ct !== null && i.close);
+  // "done" = the items used for all statistics; excluded items are only drawn as a black X.
+  const done = finished.filter(i => !isExcluded(i));
+  const excluded = finished.filter(isExcluded);
   const cts = done.map(i => i.ct);
+  updateExcludedInfo(excluded.length);
 
   // Nothing left after filtering (e.g. no defects in the chosen week): clear the tab and say so.
-  if (!cts.length) {
+  if (!finished.length) {
     renderKpis('ctKpis', [{ label: 'No finished items', value: '–', hint: 'for the selected filters', color: 'amber' }]);
     ['ctScatter', 'ctHist', 'ctIter'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
     renderTable('ctTable', statColumns('Group'), []);
     return;
   }
 
-  const p50 = percentile(cts, 50), p85 = percentile(cts, 85), p95 = percentile(cts, 95);
   // Only show the series for the chosen type(s).
   const showUS = type !== 'Defect', showDefects = type !== 'US';
+  const hasStats = cts.length > 0; // false when every dot has been excluded
+  const p50 = hasStats ? percentile(cts, 50) : null;
+  const p85 = hasStats ? percentile(cts, 85) : null;
+  const p95 = hasStats ? percentile(cts, 95) : null;
 
-  renderKpis('ctKpis', [
+  renderKpis('ctKpis', hasStats ? [
     { label: 'Average',          value: round(mean(cts)) + ' d' },
     { label: '50th percentile',  value: p50 + ' d', hint: 'half of items finish within', color: 'teal' },
     { label: '85th percentile',  value: p85 + ' d', hint: 'typical service level', color: 'amber' },
     { label: '95th percentile',  value: p95 + ' d', color: 'red' },
     { label: 'Longest',          value: Math.max(...cts) + ' d' }
-  ]);
+  ] : [{ label: 'All points excluded', value: '–', hint: 'click an X on the scatterplot to bring it back', color: 'amber' }]);
 
-  // Scatterplot: x = close date, y = cycle time, one series per type.
+  // Scatterplot: x = close date, y = cycle time, one series per type (+ one for excluded items).
   const toPoint = i => ({ x: i.close.getTime(), y: i.ct, id: i.id });
-  const xs = done.map(i => i.close.getTime());
+  const xs = finished.map(i => i.close.getTime());
   const xMin = Math.min(...xs), xMax = Math.max(...xs);
   const pLine = (label, value, color) => ({
     type: 'line', label: `${label} (${value} d)`,
@@ -622,12 +642,16 @@ function renderCycleTime() {
       datasets: [
         showUS && { label: 'User Stories', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
         showDefects && { label: 'Defects', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
-        pLine('50th', p50, COLORS.teal),
-        pLine('85th', p85, COLORS.amber),
-        pLine('95th', p95, COLORS.red)
+        // Excluded items: a thick black X ("crossRot" is Chart.js' name for an X shape)
+        excluded.length && { label: 'Excluded', data: excluded.map(toPoint), excluded: true,
+          pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 8, borderColor: '#000', borderWidth: 3, pointHoverBorderWidth: 3 },
+        hasStats && pLine('50th', p50, COLORS.teal),
+        hasStats && pLine('85th', p85, COLORS.amber),
+        hasStats && pLine('95th', p95, COLORS.red)
       ].filter(Boolean) // drop the hidden series
     },
     options: {
+      ...(ctQuiet && { animation: false }),
       scales: {
         // A little padding left/right so dots at the edges (or a single day) are not cut off.
         x: { type: 'linear', min: xMin - 2 * DAY_MS, max: xMax + 2 * DAY_MS,
@@ -637,14 +661,20 @@ function renderCycleTime() {
       plugins: {
         tooltip: {
           callbacks: {
-            label: ctx => ctx.raw.id
-              ? `#${ctx.raw.id}: ${ctx.raw.y} days (closed ${formatDate(new Date(ctx.raw.x))})`
-              : ctx.dataset.label
+            label: ctx => !ctx.raw.id ? ctx.dataset.label
+              : `#${ctx.raw.id}: ${ctx.raw.y} days (closed ${formatDate(new Date(ctx.raw.x))})` +
+                (ctx.dataset.excluded ? ' – excluded, click to restore' : ' – double-click to exclude')
           }
         }
       }
     }
   });
+
+  if (!hasStats) {
+    ['ctHist', 'ctIter'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
+    renderTable('ctTable', statColumns('Group'), []);
+    return;
+  }
 
   // Histogram in 5-day ranges
   const hist = binnedHistogram(cts, 5);
@@ -683,6 +713,44 @@ function renderCycleTime() {
     showDefects && { name: 'Defects',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
   ].filter(Boolean);
   renderTable('ctTable', statColumns('Group'), type === 'ALL' ? groups : groups.slice(1));
+}
+
+/* ---------- Excluding dots on the Cycle Time scatterplot ----------
+   Double-click a dot -> the item is left out of all statistics on this tab and drawn as a black X.
+   Click an X -> the item is back in the statistics with its normal shape. */
+
+/** The item (dot) under the mouse on the scatterplot, or null. */
+function scatterPointAt(event) {
+  const chart = Chart.getChart('ctScatter');
+  if (!chart) return null;
+  const hit = chart.getElementsAtEventForMode(event, 'nearest', { intersect: true }, false)[0];
+  if (!hit) return null;
+  const dataset = chart.data.datasets[hit.datasetIndex];
+  const point = dataset.data[hit.index];
+  return point && point.id !== undefined ? { id: String(point.id), excluded: !!dataset.excluded } : null;
+}
+
+const ctScatterCanvas = document.getElementById('ctScatter');
+ctScatterCanvas.addEventListener('dblclick', event => {
+  const point = scatterPointAt(event);
+  if (point && !point.excluded) { state.ctExcluded.add(point.id); renderCycleTimeQuietly(); }
+});
+ctScatterCanvas.addEventListener('click', event => {
+  const point = scatterPointAt(event);
+  if (point && point.excluded) { state.ctExcluded.delete(point.id); renderCycleTimeQuietly(); }
+});
+document.getElementById('ctRestore').addEventListener('click', () => {
+  state.ctExcluded.clear();
+  renderCycleTime();
+});
+
+/** Show "N excluded · Restore all" on the filter bar only when something is excluded. */
+function updateExcludedInfo(countInView) {
+  const button = document.getElementById('ctRestore');
+  const total = state.ctExcluded.size;
+  button.hidden = total === 0;
+  button.textContent = `Restore ${total} excluded point${total === 1 ? '' : 's'}` +
+    (countInView < total ? ` (${countInView} in view)` : '');
 }
 
 /** Standard columns for a statistics table (count, min, average, percentiles, max). */
