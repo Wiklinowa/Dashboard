@@ -154,37 +154,52 @@ function buildItemAnalysis() {
   return itemAnalysisCache;
 }
 
-/* ---------- 2. Filters ---------- */
+/* ---------- 2. Filters (the same bar as on Cycle Time) ---------- */
 
-document.getElementById('iaIteration').addEventListener('change', () => renderItemAnalysis());
-wireMulti(document.getElementById('iaIteration'), () => renderItemAnalysis());
-['iaType', 'iaEffort', 'iaSort'].forEach(id =>
-  document.getElementById(id).addEventListener('change', () => renderItemAnalysis()));
-document.getElementById('iaReset').addEventListener('click', () => {
-  setAllChecked(document.getElementById('iaIteration'), true);
-  document.getElementById('iaType').value = 'ALL';
-  document.getElementById('iaEffort').value = 'ALL';
-  renderItemAnalysis();
-});
+wireFilterBar('ia', () => renderItemAnalysis());
+document.getElementById('iaSort').addEventListener('change', () => renderItemAnalysis());
 
-/** PBIs left after the global Wave filter and this page's filters. */
+/** Last day of a week (Week end, or 6 days after Week start when Week end is empty). */
+const weekEnd = w => w.end || addDays(w.start, 6);
+
+/**
+ * PBIs left after the Wave filter and this page's filter bar.
+ * A PBI is kept when it was in progress in at least one chosen week.
+ * Returns { weeks, pbis }.
+ */
 function itemAnalysisSelection(pbis) {
-  const inWave = pbis.filter(p => state.wave === 'ALL' || p.wave === state.wave);
-
-  const iterations = [...new Set(inWave.map(p => p.iteration))].sort((a, b) => a - b);
-  const chosen = new Set(fillMulti('iaIteration', 'All iterations', 'iterations',
-    iterations.map(n => ({ value: String(n), text: 'Iteration ' + n }))));
-
-  const sizes = [...new Set(inWave.filter(p => p.effort !== null).map(p => p.effort))].sort((a, b) => a - b);
-  const effortOptions = sizes.map(s => ({ value: String(s), text: s + ' SP' }));
-  if (inWave.some(p => p.effort === null)) effortOptions.push({ value: 'NONE', text: 'No effort' });
-  const effort = fillSelect('iaEffort', 'All efforts', effortOptions);
+  // Fills the Iteration / Week / Effort lists and gives the chosen weeks.
+  const { weeks } = filterBarSelection('ia');
   const type = document.getElementById('iaType').value;
+  const effort = document.getElementById('iaEffort').value;
 
-  return inWave.filter(p =>
-    chosen.has(String(p.iteration)) &&
-    (type === 'ALL' || p.type === type) &&
-    (effort === 'ALL' || (effort === 'NONE' ? p.effort === null : String(p.effort) === effort)));
+  const inWeeks = p => p.segments.length && weeks.some(w =>
+    p.segments[0].start <= weekEnd(w) && p.doneDate >= w.start);
+
+  return {
+    weeks,
+    pbis: pbis.filter(p =>
+      (state.wave === 'ALL' || p.wave === state.wave) && inWeeks(p) &&
+      (type === 'ALL' || p.type === type) &&
+      (effort === 'ALL' || (effort === 'NONE' ? p.effort === null : String(p.effort) === effort)))
+  };
+}
+
+/**
+ * Days per status in each week, counted day by day:
+ * a segment from 9 Jan to 16 Jan counts the days 9…15 Jan, each in its own week.
+ */
+function statusDaysPerWeek(weeks, pbis) {
+  return weeks.map(w => {
+    const days = Object.fromEntries(STATUSES.map(s => [s, 0]));
+    const from = w.start.getTime(), to = weekEnd(w).getTime();
+    pbis.forEach(p => p.segments.forEach(s => {
+      for (let t = s.start.getTime(); t < s.end.getTime(); t += DAY_MS) {
+        if (t >= from && t <= to) days[s.status]++;
+      }
+    }));
+    return { week: w, days, total: sum(Object.values(days)) };
+  });
 }
 
 /* ---------- 3. Draw the page ---------- */
@@ -198,7 +213,7 @@ function renderItemAnalysis() {
   if (!hasLog) return;
 
   const { pbis, warnings, sle } = buildItemAnalysis();
-  const shown = itemAnalysisSelection(pbis);
+  const { weeks, pbis: shown } = itemAnalysisSelection(pbis);
 
   renderItemKpis(shown, sle);
   renderItemWarnings(warnings);
@@ -212,7 +227,8 @@ function renderItemAnalysis() {
     return { iteration: n, count: list.length, days, total: sum(Object.values(days)) };
   });
 
-  renderStatusShare(groups);
+  renderStatusShare(statusDaysPerWeek(weeks, shown));
+  renderShareNote(shown);
   renderAverageDays(groups);
   renderTimeline(shown, sle);
   renderItemDetail(shown, sle);
@@ -262,52 +278,78 @@ function fillSimpleTable(tableId, headers, rows) {
   table.replaceChildren(head, body);
 }
 
-/** Section 3: 100% stacked bars + table with days, % and ↑ ↓ against the previous iteration. */
-function renderStatusShare(groups) {
-  const share = (g, s) => (g.total ? 100 * g.days[s] / g.total : 0);
+/** Section 3: 100% stacked bars per week (with iteration brackets) + table with days, % and ↑ ↓ against the previous week. */
+function renderStatusShare(weekRows) {
+  const share = (r, s) => (r.total ? 100 * r.days[s] / r.total : 0);
 
   drawChart('iaShareChart', {
     type: 'bar',
     data: {
-      labels: groups.map(g => 'Iteration ' + g.iteration),
+      labels: weekRows.map(r => r.week.name),
       datasets: STATUSES.map(s => ({
-        label: s, backgroundColor: STATUS_COLORS[s], maxBarThickness: 140,
-        data: groups.map(g => round(share(g, s)))
+        label: s, backgroundColor: STATUS_COLORS[s], maxBarThickness: 90,
+        data: weekRows.map(r => round(share(r, s)))
       }))
     },
+    plugins: [iterationBrackets],
     options: {
       maintainAspectRatio: false,
+      layout: { padding: { bottom: 34 } }, // room for the iteration brackets
       scales: {
-        x: { stacked: true, ticks: { font: { size: 14 } } },
+        x: { stacked: true, ticks: { maxRotation: 0, autoSkip: false, font: { size: 13 } } },
         y: { stacked: true, max: 100, ticks: { callback: v => v + '%', font: { size: 13 } } }
       },
       plugins: {
+        iterationBrackets: { groups: iterationGroups(weekRows.map(r => r.week)) },
         legend: { labels: { font: { size: 14 } } },
-        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.raw}% (${groups[c.dataIndex].days[c.dataset.label]} days)` } }
+        tooltip: { callbacks: {
+          afterTitle: c => {
+            const w = weekRows[c[0].dataIndex].week;
+            return 'Iteration ' + w.iteration + ' · ' + formatDate(w.start) + ' – ' + formatDate(weekEnd(w));
+          },
+          label: c => `${c.dataset.label}: ${c.raw}% (${weekRows[c.dataIndex].days[c.dataset.label]} days)`
+        } }
       }
     }
   });
 
-  // Table: one row per iteration, one column per status ("12 d" + "34% ↑ 5 pp").
-  fillSimpleTable('iaShareTable', ['Iteration', ...STATUSES, 'Total days'], groups.map((g, index) => {
-    const previous = groups[index - 1];
-    return ['Iteration ' + g.iteration, ...STATUSES.map(s => {
-      const cell = el('span', '', g.days[s] + ' d');
-      const pct = el('span', 'sub', round(share(g, s)) + '%');
-      if (previous && previous.total) {
-        const diff = round(share(g, s) - share(previous, s));
-        const arrow = diff > 0 ? el('span', 'arrow-up', ` ↑ ${diff} pp`)
-                    : diff < 0 ? el('span', 'arrow-down', ` ↓ ${Math.abs(diff)} pp`)
-                    : el('span', 'arrow-same', ' = 0 pp');
-        pct.append(arrow);
+  // Table: one row per week that has status days (empty weeks are left out to keep it short),
+  // one column per status ("12 d" + "34% ↑ 5 pp" compared with the previous week in the table).
+  const withData = weekRows.filter(r => r.total > 0);
+  fillSimpleTable('iaShareTable', ['Week', ...STATUSES, 'Total days'], withData.map((r, index) => {
+    const previous = withData[index - 1];
+    const name = el('span', '', r.week.name);
+    name.append(el('span', 'sub', 'Iteration ' + r.week.iteration + ' · ' + formatShortDate(r.week.start)));
+    return [name, ...STATUSES.map(s => {
+      const cell = el('span', '', r.days[s] + ' d');
+      const pct = el('span', 'sub', r.total ? round(share(r, s)) + '%' : '–');
+      if (r.total && previous && previous.total) {
+        const diff = round(share(r, s) - share(previous, s));
+        pct.append(diff > 0 ? el('span', 'arrow-up', ` ↑ ${diff} pp`)
+                 : diff < 0 ? el('span', 'arrow-down', ` ↓ ${Math.abs(diff)} pp`)
+                 : el('span', 'arrow-same', ' = 0 pp'));
       }
       cell.append(pct);
       return cell;
-    }), String(g.total)];
+    }), String(r.total)];
   }));
 }
 
-/** Section 4: average days per status per PBI, per iteration (grouped bars + table). */
+/** Note under the week chart: status days that fall outside every week of the "All" sheet. */
+function renderShareNote(shown) {
+  const allWeeks = filtered().weeks;
+  let outside = 0;
+  shown.forEach(p => p.segments.forEach(s => {
+    for (let t = s.start.getTime(); t < s.end.getTime(); t += DAY_MS) {
+      if (!allWeeks.some(w => t >= w.start.getTime() && t <= weekEnd(w).getTime())) outside++;
+    }
+  }));
+  document.getElementById('iaShareNote').textContent = outside
+    ? `Note: ${outside} status day${outside === 1 ? '' : 's'} fall${outside === 1 ? 's' : ''} before the first or after the last week of the “All” sheet and ${outside === 1 ? 'is' : 'are'} not in this chart.`
+    : '';
+}
+
+/** Section 5: average days per status per PBI, per iteration (grouped bars + table). */
 function renderAverageDays(groups) {
   const avg = (g, s) => round(g.days[s] / g.count);
 

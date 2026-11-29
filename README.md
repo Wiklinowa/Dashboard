@@ -15,7 +15,7 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **Throughput** | Items finished per week and per iteration, plus a running total |
 | **Cycle Time** | Days from Open to Close: scatterplot with percentile lines (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend |
 | **SPs vs CT** (Story Points vs Cycle Time) | Whether estimates predict duration (correlation, per-size statistics) |
-| **Item analysis** | Time spent per status (Committed, Blocked, Testing, Business Validation) from the `StatusLog` sheet: KPIs, status share per iteration, average days per status, a Gantt-style PBI timeline with items above the SLE (P85) highlighted, a detail panel per PBI and data quality warnings |
+| **Item analysis** | Time spent per status (Committed, Blocked, Testing, Business Validation) from the `StatusLog` sheet: KPIs, filters like Cycle Time, status share per week (days split by calendar week, with iteration brackets), a Gantt-style PBI timeline with items above the SLE (P85) highlighted, a detail panel per PBI, average days per status per iteration and data quality warnings |
 | **Monte Carlo** | Forecasts: "How many items in N weeks?" and "When will X items be done?" (50 / 85 / 95 % likelihood) |
 | **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
 | **Delivery** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |

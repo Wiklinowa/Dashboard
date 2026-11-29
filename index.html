@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129g">
+  <link rel="stylesheet" href="css/style.css?v=20261129i">
 </head>
 <body>
 
@@ -374,10 +374,17 @@
       </div>
 
       <div id="iaPage">
-        <!-- 1. Filters -->
+        <!-- 1. KPI cards -->
+        <div class="kpis" id="iaKpis"></div>
+
+        <!-- 2. Filters (same as on Cycle Time; they work together with the Wave filter at the top).
+             A PBI is shown when it was in progress in at least one of the chosen weeks. -->
         <div class="card filter-bar">
           <div class="filter-field">Iteration
             <details class="multi" id="iaIteration"><summary></summary><div class="multi-panel"></div></details>
+          </div>
+          <div class="filter-field">Week
+            <details class="multi" id="iaWeek"><summary></summary><div class="multi-panel"></div></details>
           </div>
           <label>Type
             <select id="iaType">
@@ -390,31 +397,23 @@
             <select id="iaEffort"></select>
           </label>
           <button class="btn btn-light" id="iaReset">Show all</button>
+          <span class="filter-period" id="iaPeriod"></span>
         </div>
-
-        <!-- 2. KPI cards -->
-        <div class="kpis" id="iaKpis"></div>
 
         <!-- Data quality warnings (the page still works) -->
         <details class="card dq" id="iaWarnings" open><summary></summary><ul></ul></details>
 
-        <!-- 3. Status share per iteration -->
+        <!-- 3. Status share per week -->
         <div class="card">
-          <h2>Status share per iteration</h2>
-          <p class="muted">Share of all status days spent in each status (each bar = 100%). Arrows compare with the previous iteration (pp = percentage points).</p>
-          <div class="chart-box"><canvas id="iaShareChart"></canvas></div>
+          <h2>Status share per week</h2>
+          <p class="muted">Share of all status days in each calendar week (each bar = 100%). A status that spans several weeks is split day by day.
+            The table lists weeks that have status days; arrows compare with the previous week in the table (pp = percentage points).</p>
+          <div class="chart-box tall"><canvas id="iaShareChart"></canvas></div>
           <div class="table-wrap"><table class="ia-table" id="iaShareTable"></table></div>
+          <p class="muted" id="iaShareNote"></p>
         </div>
 
-        <!-- 4. Average days per status per PBI -->
-        <div class="card">
-          <h2>Average days per status per PBI</h2>
-          <p class="muted">Days in each status divided by the number of PBIs in that iteration.</p>
-          <div class="chart-box"><canvas id="iaAvgChart"></canvas></div>
-          <div class="table-wrap"><table class="ia-table" id="iaAvgTable"></table></div>
-        </div>
-
-        <!-- 5. PBI timeline (main view) -->
+        <!-- 4. PBI timeline (main view) -->
         <div class="card">
           <div class="card-head">
             <h2>PBI timeline</h2>
@@ -432,8 +431,16 @@
           <div class="timeline" id="iaTimeline"></div>
         </div>
 
-        <!-- 6. Detail panel for the clicked PBI -->
+        <!-- Detail panel for the clicked PBI -->
         <div class="card" id="iaDetail" hidden></div>
+
+        <!-- 5. Average days per status per PBI -->
+        <div class="card">
+          <h2>Average days per status per PBI</h2>
+          <p class="muted">Days in each status divided by the number of PBIs in that iteration (iteration of the PBI in the “All” sheet).</p>
+          <div class="chart-box"><canvas id="iaAvgChart"></canvas></div>
+          <div class="table-wrap"><table class="ia-table" id="iaAvgTable"></table></div>
+        </div>
       </div>
     </section>
 
@@ -453,10 +460,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129g"></script>
-  <script src="js/data.js?v=20261129g"></script>
-  <script src="js/app.js?v=20261129g"></script>
-  <script src="js/pbc.js?v=20261129g"></script>
-  <script src="js/items.js?v=20261129g"></script>
+  <script src="js/utils.js?v=20261129i"></script>
+  <script src="js/data.js?v=20261129i"></script>
+  <script src="js/app.js?v=20261129i"></script>
+  <script src="js/pbc.js?v=20261129i"></script>
+  <script src="js/items.js?v=20261129i"></script>
 </body>
 </html>
