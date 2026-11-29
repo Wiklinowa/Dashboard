@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129d">
+  <link rel="stylesheet" href="css/style.css?v=20261129f">
 </head>
 <body>
 
@@ -283,8 +283,84 @@
       </div>
     </section>
 
-    <!-- ================= TAB: PBC (empty for now – content will be added later) ================= -->
-    <section class="panel" id="tab-pbc"></section>
+    <!-- ================= TAB: PBC – Process Behaviour Charts (drawn by js/pbc.js) ================= -->
+    <section class="panel" id="tab-pbc">
+      <!-- Two sub-tabs: Throughput and Cycle Time -->
+      <div class="subtabs">
+        <button class="subtab active" data-pbc="pt">Throughput</button>
+        <button class="subtab" data-pbc="pc">Cycle Time</button>
+      </div>
+      <!-- ----- PBC sub-tab: Throughput ----- -->
+      <div class="subpanel" id="pbc-pt">
+        <h2 class="page-title">Process Behaviour Chart – Throughput</h2>
+        <p class="muted small">One point per week: the number of items closed that week. Is the weekly delivery stable and predictable?</p>
+        <div class="kpis" id="ptKpis"></div>
+        <div class="card filter-bar">
+          <label>Iteration
+            <select id="ptIteration"></select>
+          </label>
+          <label>Week
+            <select id="ptWeek"></select>
+          </label>
+          <label>Type
+            <select id="ptType">
+              <option value="ALL">All types</option>
+              <option value="US">User Story</option>
+              <option value="Defect">Defect</option>
+            </select>
+          </label>
+          <button class="btn btn-light" id="ptReset">Show all</button>
+        </div>
+        <div class="card">
+          <h2>Process Behaviour Chart (X)</h2>
+          <p class="muted small">Red line = natural process limits (UNPL / LNPL), dashed = ±2σ, dotted = ±1σ.
+            Points in <b class="txt-red">red</b> are outside the limits, points in <b class="txt-amber">amber</b> are part of another signal.</p>
+          <div class="chart-box tall"><canvas id="ptXChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Moving Range chart (mR)</h2>
+          <p class="muted small">Difference between each value and the one before it. Values above the Upper Range Limit (URL) are shown in red.</p>
+          <div class="chart-box"><canvas id="ptMrChart"></canvas></div>
+        </div>
+        <h2 class="section-title">Shewhart signals (Western Electric rules)</h2>
+        <div class="signals" id="ptSignals"></div>
+      </div>
+      <!-- ----- PBC sub-tab: Cycle Time ----- -->
+      <div class="subpanel" id="pbc-pc">
+        <h2 class="page-title">Process Behaviour Chart – Cycle Time</h2>
+        <p class="muted small">One point per finished item, in the order they were closed: its cycle time in days. Is the time to finish an item stable and predictable?</p>
+        <div class="kpis" id="pcKpis"></div>
+        <div class="card filter-bar">
+          <label>Iteration
+            <select id="pcIteration"></select>
+          </label>
+          <label>Week
+            <select id="pcWeek"></select>
+          </label>
+          <label>Type
+            <select id="pcType">
+              <option value="ALL">All types</option>
+              <option value="US">User Story</option>
+              <option value="Defect">Defect</option>
+            </select>
+          </label>
+          <button class="btn btn-light" id="pcReset">Show all</button>
+        </div>
+        <div class="card">
+          <h2>Process Behaviour Chart (X)</h2>
+          <p class="muted small">Red line = natural process limits (UNPL / LNPL), dashed = ±2σ, dotted = ±1σ.
+            Points in <b class="txt-red">red</b> are outside the limits, points in <b class="txt-amber">amber</b> are part of another signal.</p>
+          <div class="chart-box tall"><canvas id="pcXChart"></canvas></div>
+        </div>
+        <div class="card">
+          <h2>Moving Range chart (mR)</h2>
+          <p class="muted small">Difference between each value and the one before it. Values above the Upper Range Limit (URL) are shown in red.</p>
+          <div class="chart-box"><canvas id="pcMrChart"></canvas></div>
+        </div>
+        <h2 class="section-title">Shewhart signals (Western Electric rules)</h2>
+        <div class="signals" id="pcSignals"></div>
+      </div>
+    </section>
 
     <!-- Shown on analysis tabs while no file is loaded -->
     <div class="empty-state" id="emptyState" hidden>
@@ -302,8 +378,9 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129d"></script>
-  <script src="js/data.js?v=20261129d"></script>
-  <script src="js/app.js?v=20261129d"></script>
+  <script src="js/utils.js?v=20261129f"></script>
+  <script src="js/data.js?v=20261129f"></script>
+  <script src="js/app.js?v=20261129f"></script>
+  <script src="js/pbc.js?v=20261129f"></script>
 </body>
 </html>

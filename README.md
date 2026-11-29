@@ -18,7 +18,7 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **Story Points vs Cycle Time** | Whether estimates predict duration (correlation, per-size statistics) |
 | **Delivery** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |
 | **Bugs** | Defect count, share, cycle time and list |
-| **PBC** | (empty for now – coming soon) |
+| **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
 
 ## Expected Excel layout
 
@@ -46,4 +46,5 @@ The dashboard reads the sheet called `All`. If there is no sheet with that name,
 | `js/utils.js` | Helpers: statistics, dates, tables, charts |
 | `js/data.js` | Reads the Excel file in the browser |
 | `js/app.js` | One `render…` function per tab |
+| `js/pbc.js` | PBC tab: XmR calculations, charts and signal detection |
 | `vendor/` | Local copies of [Chart.js](https://www.chartjs.org/) (MIT) and [SheetJS](https://sheetjs.com/) (Apache-2.0), so no internet connection is needed |

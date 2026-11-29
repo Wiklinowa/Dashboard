@@ -231,3 +231,30 @@ td.num, th.num { text-align: right; }
 .empty-icon { font-size: 44px; }
 
 .footer { text-align: center; padding: 18px; font-size: 12px; color: var(--slate); }
+
+/* ---------- PBC tab: sub-tabs and signal cards ---------- */
+.subtabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 16px; background: #E6EBF1; border-radius: 8px; }
+.subtab {
+  padding: 7px 18px; border: 0; border-radius: 6px; background: none;
+  color: var(--slate); font: inherit; font-weight: 600; cursor: pointer;
+}
+.subtab:hover { color: var(--navy); }
+.subtab.active { background: #fff; color: var(--blue); box-shadow: var(--shadow); }
+.subpanel { display: none; }
+.subpanel.active { display: block; }
+.page-title { margin: 0 0 4px; font-size: 20px; color: var(--navy); }
+.section-title { margin: 6px 0 12px; font-size: 16px; color: var(--navy); }
+.txt-red { color: var(--red); }
+.txt-amber { color: #B97A14; }
+
+.signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 18px; }
+.signal { margin-bottom: 0; border-top: 4px solid var(--teal); }
+.signal.found { border-top-color: var(--red); }
+.signal h3 { margin: 0 0 6px; font-size: 15px; color: var(--navy); }
+.signal .rule { margin: 0 0 10px; font-size: 13px; color: var(--slate); }
+.signal .status { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; background: #E3F4F1; color: #1E7268; }
+.signal.found .status { background: #FBE9E5; color: #A23F2A; }
+.signal ul { margin: 10px 0 0; padding-left: 18px; font-size: 13px; }
+.signal li { margin-bottom: 6px; }
+.signal .meaning { margin: 10px 0 0; font-size: 13px; }
+#tab-pbc .kpis { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
