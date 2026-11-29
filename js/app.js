@@ -122,7 +122,8 @@ const RENDERERS = {
   cycletime:  renderCycleTime,
   spct:       renderStoryPoints,
   pbi:        renderPbi,
-  bugs:       renderBugs
+  bugs:       renderBugs,
+  pbc:        () => {}   // PBC: empty for now
 };
 
 function renderCurrentTab() {

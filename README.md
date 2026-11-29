@@ -16,8 +16,9 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **Monte Carlo** | Forecasts: "How many items in N weeks?" and "When will X items be done?" (50 / 85 / 95 % likelihood) |
 | **Cycle Time** | Days from Open to Close: scatterplot with percentile lines (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend |
 | **Story Points vs Cycle Time** | Whether estimates predict duration (correlation, per-size statistics) |
-| **PBI Analysis** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |
+| **Delivery** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |
 | **Bugs** | Defect count, share, cycle time and list |
+| **PBC** | (empty for now – coming soon) |
 
 ## Expected Excel layout
 

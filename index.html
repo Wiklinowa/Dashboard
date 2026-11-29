@@ -47,8 +47,9 @@
     <button class="tab" data-tab="montecarlo">Monte Carlo</button>
     <button class="tab" data-tab="cycletime">Cycle Time</button>
     <button class="tab" data-tab="spct">Story Points vs Cycle Time</button>
-    <button class="tab" data-tab="pbi">PBI Analysis</button>
+    <button class="tab" data-tab="pbi">Delivery</button>
     <button class="tab" data-tab="bugs">Bugs</button>
+    <button class="tab" data-tab="pbc">PBC</button>
   </nav>
 
   <main>
@@ -237,7 +238,7 @@
       </div>
     </section>
 
-    <!-- ================= TAB: PBI ANALYSIS ================= -->
+    <!-- ================= TAB: DELIVERY (internal id "pbi") ================= -->
     <section class="panel" id="tab-pbi">
       <p class="muted small">PBI = Product Backlog Item. This tab looks at User Stories (Type “US”).</p>
       <div class="kpis" id="pbiKpis"></div>
@@ -281,6 +282,9 @@
         <div class="table-wrap"><table id="bugTable"></table></div>
       </div>
     </section>
+
+    <!-- ================= TAB: PBC (empty for now – content will be added later) ================= -->
+    <section class="panel" id="tab-pbc"></section>
 
     <!-- Shown on analysis tabs while no file is loaded -->
     <div class="empty-state" id="emptyState" hidden>
