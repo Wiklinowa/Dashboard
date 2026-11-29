@@ -67,7 +67,8 @@ async function loadFile(file) {
     if (!state.data.items.length) throw new Error('No work items (rows with an ID) were found.');
 
     msg.className = 'message ok';
-    msg.textContent = `✓ Loaded ${state.data.items.length} work items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}".`;
+    msg.textContent = `✓ Loaded ${state.data.items.length} work items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}"` +
+      (state.data.statusLog ? ` and ${state.data.statusLog.length} status entries from "StatusLog".` : '.');
 
     const badge = document.getElementById('fileBadge');
     badge.textContent = file.name;
@@ -123,7 +124,7 @@ const RENDERERS = {
   spct:       renderStoryPoints,
   pbi:        renderPbi,
   bugs:       renderBugs,
-  items:      () => {},  // Item analysis: empty for now
+  items:      () => renderItemAnalysis(),  // in js/items.js
   pbc:        () => renderPbc()   // in js/pbc.js
 };
 

@@ -15,7 +15,7 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **Throughput** | Items finished per week and per iteration, plus a running total |
 | **Cycle Time** | Days from Open to Close: scatterplot with percentile lines (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend |
 | **SPs vs CT** (Story Points vs Cycle Time) | Whether estimates predict duration (correlation, per-size statistics) |
-| **Item analysis** | (empty for now – coming soon) |
+| **Item analysis** | Time spent per status (Committed, Blocked, Testing, Business Validation) from the `StatusLog` sheet: KPIs, status share per iteration, average days per status, a Gantt-style PBI timeline with items above the SLE (P85) highlighted, a detail panel per PBI and data quality warnings |
 | **Monte Carlo** | Forecasts: "How many items in N weeks?" and "When will X items be done?" (50 / 85 / 95 % likelihood) |
 | **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
 | **Delivery** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |
@@ -31,6 +31,16 @@ The dashboard reads the sheet called `All`. If there is no sheet with that name,
 - `CT`: cycle time in days. If it's empty, the dashboard calculates it as `Close − Open + 1`.
 - `Effort`: story points. Leave it empty for defects.
 - A row that has a week but no `ID` counts as a week where nothing was finished, which matters for throughput and Monte Carlo.
+- `Title` (optional): shown next to the ID in Item analysis.
+
+### Optional sheet `StatusLog` (Item analysis tab)
+
+Columns: `ID, Status, Start, Reason`, with one row each time a PBI enters a status. It is joined to `All` by `ID`.
+
+- Allowed statuses: `Committed`, `Blocked`, `Testing`, `Business Validation`, `Done`.
+- Days in a status = the next row's `Start` minus this row's `Start`. The last status ends at `Done`; if there is no `Done` row, it ends at `Close` from `All`.
+- Problems such as a missing Done or Committed row, an unknown status, dates out of order, IDs that appear in only one sheet, or a CT mismatch are listed as warnings. The page still works.
+- If the sheet is missing, every other tab still works.
 
 ## Privacy
 
@@ -48,4 +58,5 @@ The dashboard reads the sheet called `All`. If there is no sheet with that name,
 | `js/data.js` | Reads the Excel file in the browser |
 | `js/app.js` | One `render…` function per tab |
 | `js/pbc.js` | PBC tab: XmR calculations, charts and signal detection |
+| `js/items.js` | Item analysis tab: status days, timeline and data quality checks |
 | `vendor/` | Local copies of [Chart.js](https://www.chartjs.org/) (MIT) and [SheetJS](https://sheetjs.com/) (Apache-2.0), so no internet connection is needed |

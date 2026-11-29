@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129f">
+  <link rel="stylesheet" href="css/style.css?v=20261129g">
 </head>
 <body>
 
@@ -363,8 +363,79 @@
       </div>
     </section>
 
-    <!-- ================= TAB: ITEM ANALYSIS (empty for now – content will be added later) ================= -->
-    <section class="panel" id="tab-items"></section>
+    <!-- ================= TAB: ITEM ANALYSIS (drawn by js/items.js) =================
+         Uses the "All" sheet plus the "StatusLog" sheet, joined by ID.
+         The Wave filter at the top of the page also applies here. -->
+    <section class="panel" id="tab-items">
+      <!-- Shown instead of the page when the file has no StatusLog sheet -->
+      <div class="card" id="iaNoLog" hidden>
+        <h2>No “StatusLog” sheet found</h2>
+        <p>This page needs a second sheet called <b>StatusLog</b> with the columns ID, Status, Start, Reason.</p>
+      </div>
+
+      <div id="iaPage">
+        <!-- 1. Filters -->
+        <div class="card filter-bar">
+          <div class="filter-field">Iteration
+            <details class="multi" id="iaIteration"><summary></summary><div class="multi-panel"></div></details>
+          </div>
+          <label>Type
+            <select id="iaType">
+              <option value="ALL">All types</option>
+              <option value="US">User Story</option>
+              <option value="Defect">Defect</option>
+            </select>
+          </label>
+          <label>Effort
+            <select id="iaEffort"></select>
+          </label>
+          <button class="btn btn-light" id="iaReset">Show all</button>
+        </div>
+
+        <!-- 2. KPI cards -->
+        <div class="kpis" id="iaKpis"></div>
+
+        <!-- Data quality warnings (the page still works) -->
+        <details class="card dq" id="iaWarnings" open><summary></summary><ul></ul></details>
+
+        <!-- 3. Status share per iteration -->
+        <div class="card">
+          <h2>Status share per iteration</h2>
+          <p class="muted">Share of all status days spent in each status (each bar = 100%). Arrows compare with the previous iteration (pp = percentage points).</p>
+          <div class="chart-box"><canvas id="iaShareChart"></canvas></div>
+          <div class="table-wrap"><table class="ia-table" id="iaShareTable"></table></div>
+        </div>
+
+        <!-- 4. Average days per status per PBI -->
+        <div class="card">
+          <h2>Average days per status per PBI</h2>
+          <p class="muted">Days in each status divided by the number of PBIs in that iteration.</p>
+          <div class="chart-box"><canvas id="iaAvgChart"></canvas></div>
+          <div class="table-wrap"><table class="ia-table" id="iaAvgTable"></table></div>
+        </div>
+
+        <!-- 5. PBI timeline (main view) -->
+        <div class="card">
+          <div class="card-head">
+            <h2>PBI timeline</h2>
+            <label class="inline-label">Sort by
+              <select id="iaSort">
+                <option value="ct">Cycle time (longest first)</option>
+                <option value="blocked">Blocked days (most first)</option>
+                <option value="done">Done date (earliest first)</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted">One lane per PBI. Hover a segment for details, click a PBI to see its full status history.
+            <span class="sle-key">▲ Above SLE</span> = cycle time above the SLE – the exceptional items to discuss.</p>
+          <div class="ia-legend" id="iaLegend"></div>
+          <div class="timeline" id="iaTimeline"></div>
+        </div>
+
+        <!-- 6. Detail panel for the clicked PBI -->
+        <div class="card" id="iaDetail" hidden></div>
+      </div>
+    </section>
 
     <!-- Shown on analysis tabs while no file is loaded -->
     <div class="empty-state" id="emptyState" hidden>
@@ -382,9 +453,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129f"></script>
-  <script src="js/data.js?v=20261129f"></script>
-  <script src="js/app.js?v=20261129f"></script>
-  <script src="js/pbc.js?v=20261129f"></script>
+  <script src="js/utils.js?v=20261129g"></script>
+  <script src="js/data.js?v=20261129g"></script>
+  <script src="js/app.js?v=20261129g"></script>
+  <script src="js/pbc.js?v=20261129g"></script>
+  <script src="js/items.js?v=20261129g"></script>
 </body>
 </html>

@@ -20,7 +20,16 @@ const COLUMN_NAMES = {
   open:      ['open', 'opened', 'start', 'created'],
   close:     ['close', 'closed', 'done', 'end'],
   ct:        ['ct', 'cycle time'],
-  effort:    ['effort', 'story points', 'sp']
+  effort:    ['effort', 'story points', 'sp'],
+  title:     ['title', 'name', 'summary']   // optional
+};
+
+/** Columns of the optional "StatusLog" sheet (used by the Item analysis tab). */
+const STATUS_LOG_COLUMNS = {
+  id:     ['id'],
+  status: ['status', 'state'],
+  start:  ['start', 'date', 'start date'],
+  reason: ['reason', 'comment', 'note']
 };
 
 const REQUIRED_COLUMNS = ['week', 'type', 'id', 'open', 'close'];
@@ -107,14 +116,52 @@ function parseWorkbook(workbook) {
       open:      open,
       close:     close,
       ct:        Number.isFinite(ct) ? ct : null,
-      effort:    get(row, 'effort') !== null && Number.isFinite(effort) ? effort : null
+      effort:    get(row, 'effort') !== null && Number.isFinite(effort) ? effort : null,
+      title:     String(get(row, 'title') ?? '').trim()   // '' when there is no Title
     });
   });
 
   // Weeks in calendar order.
   const weeks = Object.values(weeksByName).sort((a, b) => (a.start || 0) - (b.start || 0));
 
-  return { sheetName, weeks, items };
+  return { sheetName, weeks, items, statusLog: parseStatusLog(workbook) };
+}
+
+/**
+ * Read the optional "StatusLog" sheet: one row per status entry.
+ * Returns null when the sheet does not exist, otherwise
+ * [{ id, status, start, reason, row }] in the order of the sheet
+ * ("row" = Excel row number, used in data quality messages).
+ */
+function parseStatusLog(workbook) {
+  const sheetName = workbook.SheetNames.find(n => n.replace(/\s+/g, '').toLowerCase() === 'statuslog');
+  if (!sheetName) return null;
+
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: true, defval: null });
+  if (!rows.length) return [];
+  const header = rows[0].map(h => String(h ?? '').trim().toLowerCase());
+  const col = {};
+  Object.entries(STATUS_LOG_COLUMNS).forEach(([field, names]) => {
+    col[field] = header.findIndex(h => names.includes(h));
+  });
+  if (col.id < 0 || col.status < 0 || col.start < 0) {
+    throw new Error('Sheet "' + sheetName + '" needs the columns ID, Status and Start. Found: ' + rows[0].join(', '));
+  }
+  const get = (row, field) => (col[field] >= 0 ? row[col[field]] : null);
+
+  const entries = [];
+  rows.slice(1).forEach((row, index) => {
+    const id = get(row, 'id');
+    if (id === null || String(id).trim() === '') return; // blank row
+    entries.push({
+      id:     String(id).trim(),
+      status: String(get(row, 'status') ?? '').trim(),
+      start:  toDate(get(row, 'start')),
+      reason: String(get(row, 'reason') ?? '').trim(),
+      row:    index + 2
+    });
+  });
+  return entries;
 }
 
 /** Excel dates arrive as numbers; sometimes as text. Return a UTC Date or null. */
