@@ -611,6 +611,7 @@ function renderCycleTime() {
     renderKpis('ctKpis', [{ label: 'No finished items', value: '–', hint: 'for the selected filters', color: 'amber' }]);
     ['ctScatter', 'ctHist', 'ctIter'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
     renderTable('ctTable', statColumns('Group'), []);
+    renderTailAnalysis([]);
     return;
   }
 
@@ -676,6 +677,7 @@ function renderCycleTime() {
   if (!hasStats) {
     ['ctHist', 'ctIter'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
     renderTable('ctTable', statColumns('Group'), []);
+    renderTailAnalysis([]);
     return;
   }
 
@@ -716,6 +718,7 @@ function renderCycleTime() {
     showDefects && { name: 'Defects',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
   ].filter(Boolean);
   renderTable('ctTable', statColumns('Group'), type === 'ALL' ? groups : groups.slice(1));
+  renderTailAnalysis(done);
 }
 
 /* ---------- Excluding dots on the Cycle Time scatterplot ----------
@@ -769,6 +772,85 @@ function statColumns(firstLabel) {
     { label: '95th %',  value: safe(l => percentile(l, 95)), num: true },
     { label: 'Max',     value: safe(l => Math.max(...l)), num: true }
   ];
+}
+
+/* ---------- Tail analysis (Cycle Time tab) ----------
+   Tail ratio = P98 / P50 of cycle time.
+   > 5.6  -> fat tail: a few items take far longer than usual, so the process is hard to predict.
+   <= 5.6 -> thin tail: even the slowest items stay close to the typical one – predictable. */
+const TAIL_LIMIT = 5.6;
+
+function tailStats(cts) {
+  if (!cts.length) return null;
+  const p50 = percentile(cts, 50), p98 = percentile(cts, 98);
+  return { n: cts.length, p50, p98, ratio: p50 ? p98 / p50 : null };
+}
+
+function renderTailAnalysis(done) {
+  const all = tailStats(done.map(i => i.ct));
+  const verdict = document.getElementById('tailVerdict');
+  const scale = document.getElementById('tailScale');
+
+  if (!all || all.ratio === null) {
+    renderKpis('tailKpis', [{ label: 'Tail ratio', value: '–', hint: 'no items for the selected filters', color: 'amber' }]);
+    scale.replaceChildren();
+    verdict.replaceChildren();
+    renderTable('tailTable', [], []);
+    return;
+  }
+
+  const fat = all.ratio > TAIL_LIMIT;
+  renderKpis('tailKpis', [
+    { label: '50th percentile', value: all.p50 + ' d', hint: 'typical item', color: 'teal' },
+    { label: '98th percentile', value: all.p98 + ' d', hint: 'almost the slowest item', color: 'red' },
+    { label: 'Tail ratio (P98 ÷ P50)', value: round(all.ratio, 2), hint: 'limit ' + TAIL_LIMIT, color: fat ? 'red' : 'teal' },
+    { label: 'Tail', value: fat ? 'Fat' : 'Thin', hint: fat ? 'unpredictable' : 'predictable', color: fat ? 'red' : 'teal' }
+  ]);
+
+  // Simple scale from 0 to 2 × the limit (or further if needed), with the 5.6 limit and the team's value.
+  const max = Math.max(TAIL_LIMIT * 2, Math.ceil(all.ratio + 1));
+  const at = v => (100 * Math.min(v, max) / max) + '%';
+  const thin = el('div', 'tail-zone thin', 'Thin tail – predictable');
+  thin.style.width = at(TAIL_LIMIT);
+  const fatZone = el('div', 'tail-zone fat', 'Fat tail – unpredictable');
+  const limit = el('div', 'tail-limit', TAIL_LIMIT);
+  limit.style.left = at(TAIL_LIMIT);
+  const marker = el('div', 'tail-marker', round(all.ratio, 2));
+  marker.style.left = at(all.ratio);
+  const bar = el('div', 'tail-bar');
+  bar.append(thin, fatZone, limit, marker);
+  scale.replaceChildren(bar);
+
+  // Summary + interpretation in plain words.
+  const times = round(all.ratio, 1);
+  const lines = [
+    `Result: the tail ratio is ${round(all.ratio, 2)} (${all.p98} d ÷ ${all.p50} d), ${fat ? 'above' : 'at or below'} the limit of ${TAIL_LIMIT} – the team has a ${fat ? 'FAT' : 'THIN'} tail.`,
+    `What it means: half of the items finish within ${all.p50} days, and 98% within ${all.p98} days – the slowest items take about ${times}× as long as a typical one.`,
+    fat
+      ? 'Interpretation: a few items take much longer than the rest, so a forecast or a promise based on the typical cycle time is risky. ' +
+        'Look at the items in the tail on the scatterplot (top of the chart): why did they wait – blocked, too big, waiting for others? ' +
+        'Splitting big items, limiting work in progress and acting on aging items early usually make the tail thinner.'
+      : 'Interpretation: even the slowest items stay reasonably close to the typical one, so the process is predictable ' +
+        'and the percentiles (e.g. the 85th as an SLE) can be trusted for forecasts and commitments. Keep watching the items above the 85th percentile.'
+  ];
+  if (all.n < 50) {
+    lines.push(`Note: only ${all.n} items – with fewer than 50 items the 98th percentile is almost the slowest single item, so treat the result with care.`);
+  }
+  verdict.className = 'tail-verdict ' + (fat ? 'fat' : 'thin');
+  verdict.replaceChildren(...lines.map(t => el('p', '', t)));
+
+  // Per type (only types that have items).
+  const rows = [['All items', done], ['User Stories', done.filter(i => i.type === 'US')], ['Defects', done.filter(i => i.type === 'Defect')]]
+    .map(([name, list]) => ({ name, ...tailStats(list.map(i => i.ct)) }))
+    .filter(r => r.n && r.ratio !== null);
+  renderTable('tailTable', [
+    { label: 'Group', value: r => r.name },
+    { label: 'Items', value: r => r.n, num: true },
+    { label: 'P50', value: r => r.p50 + ' d', sortValue: r => r.p50, num: true },
+    { label: 'P98', value: r => r.p98 + ' d', sortValue: r => r.p98, num: true },
+    { label: 'Tail ratio', value: r => round(r.ratio, 2), num: true },
+    { label: 'Tail', value: r => (r.ratio > TAIL_LIMIT ? 'Fat – unpredictable' : 'Thin – predictable') + (r.n < 50 ? ' (few items)' : '') }
+  ], rows);
 }
 
 /* =========================================================

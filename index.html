@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129j">
+  <link rel="stylesheet" href="css/style.css?v=20261129k">
 </head>
 <body>
 
@@ -212,6 +212,16 @@
           <h2>Average cycle time per iteration</h2>
           <div class="chart-box"><canvas id="ctIter"></canvas></div>
         </div>
+      </div>
+      <!-- Tail analysis: P98 / P50 of cycle time (drawn by renderTailAnalysis in js/app.js) -->
+      <div class="card">
+        <h2>Tail analysis</h2>
+        <p class="muted small">Tail ratio = 98th percentile ÷ 50th percentile of cycle time. Above 5.6 = fat tail (unpredictable process);
+          5.6 or less = thin tail (predictable process). Uses the same filters and excluded points as the rest of this tab.</p>
+        <div class="kpis compact" id="tailKpis"></div>
+        <div class="tail-scale" id="tailScale"></div>
+        <div class="tail-verdict" id="tailVerdict"></div>
+        <div class="table-wrap"><table id="tailTable"></table></div>
       </div>
       <div class="card">
         <h2>Statistics by type</h2>
@@ -471,10 +481,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261129j"></script>
-  <script src="js/data.js?v=20261129j"></script>
-  <script src="js/app.js?v=20261129j"></script>
-  <script src="js/pbc.js?v=20261129j"></script>
-  <script src="js/items.js?v=20261129j"></script>
+  <script src="js/utils.js?v=20261129k"></script>
+  <script src="js/data.js?v=20261129k"></script>
+  <script src="js/app.js?v=20261129k"></script>
+  <script src="js/pbc.js?v=20261129k"></script>
+  <script src="js/items.js?v=20261129k"></script>
 </body>
 </html>

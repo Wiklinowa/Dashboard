@@ -13,7 +13,7 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 |---|---|
 | **Data** | Summary numbers and a searchable, sortable list of all work items |
 | **Throughput** | Items finished per week and per iteration, plus a running total |
-| **Cycle Time** | Days from Open to Close: scatterplot with percentile lines (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend |
+| **Cycle Time** | Days from Open to Close: scatterplot with percentile lines (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend; tail analysis (P98 ÷ P50: above 5.6 = fat tail / unpredictable) |
 | **SPs vs CT** (Story Points vs Cycle Time) | Whether estimates predict duration (correlation, per-size statistics) |
 | **Item analysis** | Time spent per status (Committed, Blocked, Testing, Business Validation) from the `StatusLog` sheet: KPIs, filters like Cycle Time, status share per week (days split by calendar week, with iteration brackets), a Gantt-style PBI timeline with items above the SLE (P85) highlighted, a detail panel per PBI, average days per status per iteration, flow efficiency (active = Committed + Testing; waiting = Blocked + Business Validation), a Cumulative Flow Diagram and data quality warnings |
 | **Monte Carlo** | Forecasts: "How many items in N weeks?" and "When will X items be done?" (50 / 85 / 95 % likelihood) |
