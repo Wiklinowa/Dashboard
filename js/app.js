@@ -196,19 +196,33 @@ function weeklyThroughput(weeks, items) {
   });
 }
 
-/* ---------- Throughput filters (Iteration / Week) ---------- */
-document.getElementById('tpIteration').addEventListener('change', () => {
-  document.getElementById('tpWeek').value = 'ALL'; // a new iteration -> start with all its weeks
-  renderThroughput();
-});
-document.getElementById('tpWeek').addEventListener('change', () => renderThroughput());
-document.getElementById('tpType').addEventListener('change', () => renderThroughput());
-document.getElementById('tpReset').addEventListener('click', () => {
-  document.getElementById('tpIteration').value = 'ALL';
-  document.getElementById('tpWeek').value = 'ALL';
-  document.getElementById('tpType').value = 'ALL';
-  renderThroughput();
-});
+/* ---------- Tab filter bars (Iteration / Week / Type) ----------
+   Throughput and Cycle Time each have the same filter bar. The ids start
+   with a short prefix: "tp" (Throughput) or "ct" (Cycle Time),
+   e.g. tpIteration, tpWeek, tpType, tpReset. */
+
+/** Connect a filter bar to the function that redraws its tab. */
+function wireFilterBar(prefix, render) {
+  const iteration = document.getElementById(prefix + 'Iteration');
+  const week      = document.getElementById(prefix + 'Week');
+  const type      = document.getElementById(prefix + 'Type');
+
+  iteration.addEventListener('change', () => {
+    week.value = 'ALL'; // a new iteration -> start with all its weeks
+    render();
+  });
+  week.addEventListener('change', () => render());
+  type.addEventListener('change', () => render());
+  document.getElementById(prefix + 'Reset').addEventListener('click', () => {
+    iteration.value = 'ALL';
+    week.value = 'ALL';
+    type.value = 'ALL';
+    render();
+  });
+}
+
+wireFilterBar('tp', () => renderThroughput());
+wireFilterBar('ct', () => renderCycleTime());
 
 /**
  * Fill a <select> with options, keeping the current choice if it still exists.
@@ -228,23 +242,24 @@ function fillSelect(selectId, allText, options) {
 }
 
 /**
- * Apply the Throughput-tab filters on top of the Wave filter.
+ * Apply a tab's filter bar on top of the Wave filter.
  * The Week list only offers weeks of the chosen iteration.
+ * Returns { weeks, items, type } – the weeks and items that are left.
  */
-function throughputSelection() {
+function filterBarSelection(prefix) {
   const { weeks, items } = filtered();
 
-  const iteration = fillSelect('tpIteration', 'All iterations',
+  const iteration = fillSelect(prefix + 'Iteration', 'All iterations',
     iterationsOf(weeks).map(n => ({ value: String(n), text: 'Iteration ' + n })));
   const weeksInIteration = iteration === 'ALL' ? weeks : weeks.filter(w => String(w.iteration) === iteration);
 
-  const week = fillSelect('tpWeek', 'All weeks',
+  const week = fillSelect(prefix + 'Week', 'All weeks',
     weeksInIteration.map(w => ({ value: w.name, text: w.name + ' (' + formatShortDate(w.start) + ')' })));
   const chosenWeeks = week === 'ALL' ? weeksInIteration : weeksInIteration.filter(w => w.name === week);
 
-  // Type filter: count only User Stories or only Defects.
-  // Weeks stay in the list even if they have 0 items of that type – this keeps the Average honest.
-  const type = document.getElementById('tpType').value;
+  // Type filter: keep only User Stories or only Defects.
+  // Weeks stay in the list even if they have 0 items of that type – this keeps averages honest.
+  const type = document.getElementById(prefix + 'Type').value;
 
   const weekNames = new Set(chosenWeeks.map(w => w.name));
   return {
@@ -269,7 +284,7 @@ function iterationGroups(weeks) {
 }
 
 function renderThroughput() {
-  const { weeks, items, type } = throughputSelection();
+  const { weeks, items, type } = filterBarSelection('tp');
   const typeName = type === 'US' ? 'User Stories' : type === 'Defect' ? 'Defects' : 'items';
   // Only show the bar series for the chosen type(s).
   const showUS = type !== 'Defect', showDefects = type !== 'US';
@@ -463,10 +478,21 @@ function clamp(value, min, max, fallback) {
    TAB: CYCLE TIME – how long items take from Open to Close
    ========================================================= */
 function renderCycleTime() {
-  const { weeks, items } = filtered();
+  const { weeks, items, type } = filterBarSelection('ct');
   const done = items.filter(i => i.ct !== null && i.close);
   const cts = done.map(i => i.ct);
+
+  // Nothing left after filtering (e.g. no defects in the chosen week): clear the tab and say so.
+  if (!cts.length) {
+    renderKpis('ctKpis', [{ label: 'No finished items', value: '–', hint: 'for the selected filters', color: 'amber' }]);
+    ['ctScatter', 'ctHist', 'ctIter'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
+    renderTable('ctTable', statColumns('Group'), []);
+    return;
+  }
+
   const p50 = percentile(cts, 50), p85 = percentile(cts, 85), p95 = percentile(cts, 95);
+  // Only show the series for the chosen type(s).
+  const showUS = type !== 'Defect', showDefects = type !== 'US';
 
   renderKpis('ctKpis', [
     { label: 'Average',          value: round(mean(cts)) + ' d' },
@@ -490,16 +516,18 @@ function renderCycleTime() {
     type: 'scatter',
     data: {
       datasets: [
-        { label: 'User Stories', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
-        { label: 'Defects', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
+        showUS && { label: 'User Stories', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
+        showDefects && { label: 'Defects', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
         pLine('50th', p50, COLORS.teal),
         pLine('85th', p85, COLORS.amber),
         pLine('95th', p95, COLORS.red)
-      ]
+      ].filter(Boolean) // drop the hidden series
     },
     options: {
       scales: {
-        x: { type: 'linear', ticks: { callback: v => formatShortDate(new Date(v)) }, title: { display: true, text: 'Close date' } },
+        // A little padding left/right so dots at the edges (or a single day) are not cut off.
+        x: { type: 'linear', min: xMin - 2 * DAY_MS, max: xMax + 2 * DAY_MS,
+             ticks: { callback: v => formatShortDate(new Date(v)) }, title: { display: true, text: 'Close date' } },
         y: { beginAtZero: true, title: { display: true, text: 'Cycle time (days)' } }
       },
       plugins: {
@@ -536,20 +564,21 @@ function renderCycleTime() {
     data: {
       labels: iterations.map(i => 'Iteration ' + i),
       datasets: [
-        { label: 'Average', data: iterations.map(n => round(mean(ctOfIter(n)))), backgroundColor: COLORS.blue },
-        { label: 'Median',  data: iterations.map(n => median(ctOfIter(n))), backgroundColor: COLORS.light }
+        // null = no bar (an iteration with no finished items of this type is not "0 days")
+        { label: 'Average', data: iterations.map(n => ctOfIter(n).length ? round(mean(ctOfIter(n))) : null), backgroundColor: COLORS.blue, maxBarThickness: 90 },
+        { label: 'Median',  data: iterations.map(n => ctOfIter(n).length ? median(ctOfIter(n)) : null), backgroundColor: COLORS.light, maxBarThickness: 90 }
       ]
     },
     options: { scales: { y: { beginAtZero: true, title: { display: true, text: 'Days' } } } }
   });
 
-  // Statistics table
+  // Statistics table (rows for a hidden type are left out)
   const groups = [
     { name: 'All items',    list: cts },
-    { name: 'User Stories', list: done.filter(i => i.type === 'US').map(i => i.ct) },
-    { name: 'Defects',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
-  ];
-  renderTable('ctTable', statColumns('Group'), groups);
+    showUS      && { name: 'User Stories', list: done.filter(i => i.type === 'US').map(i => i.ct) },
+    showDefects && { name: 'Defects',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
+  ].filter(Boolean);
+  renderTable('ctTable', statColumns('Group'), type === 'ALL' ? groups : groups.slice(1));
 }
 
 /** Standard columns for a statistics table (count, min, average, percentiles, max). */

@@ -170,6 +170,24 @@
     <!-- ================= TAB: CYCLE TIME ================= -->
     <section class="panel" id="tab-cycletime">
       <div class="kpis" id="ctKpis"></div>
+      <!-- Filters for this tab only (same as on Throughput; they work together with the Wave filter at the top).
+           An item belongs to the week/iteration in which it was CLOSED. -->
+      <div class="card filter-bar">
+        <label>Iteration
+          <select id="ctIteration"></select>
+        </label>
+        <label>Week
+          <select id="ctWeek"></select>
+        </label>
+        <label>Type
+          <select id="ctType">
+            <option value="ALL">All types</option>
+            <option value="US">User Story</option>
+            <option value="Defect">Defect</option>
+          </select>
+        </label>
+        <button class="btn btn-light" id="ctReset">Show all</button>
+      </div>
       <div class="card">
         <h2>Cycle time scatterplot</h2>
         <p class="muted small">Each dot is one finished item (calendar days from Open to Close, inclusive). Lines show the 50th / 85th / 95th percentile.</p>
