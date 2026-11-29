@@ -123,6 +123,7 @@ const RENDERERS = {
   spct:       renderStoryPoints,
   pbi:        renderPbi,
   bugs:       renderBugs,
+  items:      () => {},  // Item analysis: empty for now
   pbc:        () => renderPbc()   // in js/pbc.js
 };
 

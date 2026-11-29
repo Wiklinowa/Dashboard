@@ -14,7 +14,8 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **Data** | Summary numbers and a searchable, sortable list of all work items |
 | **Throughput** | Items finished per week and per iteration, plus a running total |
 | **Cycle Time** | Days from Open to Close: scatterplot with percentile lines (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend |
-| **Story Points vs Cycle Time** | Whether estimates predict duration (correlation, per-size statistics) |
+| **SPs vs CT** (Story Points vs Cycle Time) | Whether estimates predict duration (correlation, per-size statistics) |
+| **Item analysis** | (empty for now – coming soon) |
 | **Monte Carlo** | Forecasts: "How many items in N weeks?" and "When will X items be done?" (50 / 85 / 95 % likelihood) |
 | **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
 | **Delivery** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |
