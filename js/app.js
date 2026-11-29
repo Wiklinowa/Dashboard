@@ -196,16 +196,18 @@ function weeklyThroughput(weeks, items) {
   });
 }
 
-/* ---------- Tab filter bars (Iteration / Week / Type) ----------
+/* ---------- Tab filter bars (Iteration / Week / Type / Effort) ----------
    Throughput and Cycle Time each have the same filter bar. The ids start
    with a short prefix: "tp" (Throughput) or "ct" (Cycle Time),
-   e.g. tpIteration, tpWeek, tpType, tpReset. */
+   e.g. tpIteration, tpWeek, tpType, tpReset.
+   The Effort filter is optional – only Cycle Time has it (ctEffort). */
 
 /** Connect a filter bar to the function that redraws its tab. */
 function wireFilterBar(prefix, render) {
   const iteration = document.getElementById(prefix + 'Iteration');
   const week      = document.getElementById(prefix + 'Week');
   const type      = document.getElementById(prefix + 'Type');
+  const effort    = document.getElementById(prefix + 'Effort'); // may not exist
 
   iteration.addEventListener('change', () => {
     week.value = 'ALL'; // a new iteration -> start with all its weeks
@@ -213,10 +215,12 @@ function wireFilterBar(prefix, render) {
   });
   week.addEventListener('change', () => render());
   type.addEventListener('change', () => render());
+  if (effort) effort.addEventListener('change', () => render());
   document.getElementById(prefix + 'Reset').addEventListener('click', () => {
     iteration.value = 'ALL';
     week.value = 'ALL';
     type.value = 'ALL';
+    if (effort) effort.value = 'ALL';
     render();
   });
 }
@@ -261,11 +265,23 @@ function filterBarSelection(prefix) {
   // Weeks stay in the list even if they have 0 items of that type – this keeps averages honest.
   const type = document.getElementById(prefix + 'Type').value;
 
+  // Effort filter (only if this tab has one): a story-point value,
+  // or "NONE" for items without an Effort value (e.g. most Defects).
+  let effort = 'ALL';
+  if (document.getElementById(prefix + 'Effort')) {
+    const sizes = [...new Set(items.filter(i => i.effort !== null).map(i => i.effort))].sort((a, b) => a - b);
+    const options = sizes.map(s => ({ value: String(s), text: s + ' SP' }));
+    if (items.some(i => i.effort === null)) options.push({ value: 'NONE', text: 'No effort' });
+    effort = fillSelect(prefix + 'Effort', 'All efforts', options);
+  }
+  const effortMatches = i => effort === 'ALL' ||
+    (effort === 'NONE' ? i.effort === null : String(i.effort) === effort);
+
   const weekNames = new Set(chosenWeeks.map(w => w.name));
   return {
     weeks: chosenWeeks,
     type,
-    items: items.filter(i => weekNames.has(i.week) && (type === 'ALL' || i.type === type))
+    items: items.filter(i => weekNames.has(i.week) && (type === 'ALL' || i.type === type) && effortMatches(i))
   };
 }
 
