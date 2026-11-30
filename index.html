@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261130f">
+  <link rel="stylesheet" href="css/style.css?v=20261201a">
 </head>
 <body>
 
@@ -37,6 +37,8 @@
         <option value="ALL">All waves</option>
       </select>
       <span id="fileBadge" class="file-badge">No file loaded</span>
+      <!-- Light / dark view (the choice is remembered in this browser) -->
+      <button type="button" id="themeToggle" class="theme-toggle" title="Switch between light and dark view">🌙 Dark view</button>
     </div>
   </header>
 
@@ -520,10 +522,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261130f"></script>
-  <script src="js/data.js?v=20261130f"></script>
-  <script src="js/app.js?v=20261130f"></script>
-  <script src="js/pbc.js?v=20261130f"></script>
-  <script src="js/items.js?v=20261130f"></script>
+  <script src="js/utils.js?v=20261201a"></script>
+  <script src="js/data.js?v=20261201a"></script>
+  <script src="js/app.js?v=20261201a"></script>
+  <script src="js/pbc.js?v=20261201a"></script>
+  <script src="js/items.js?v=20261201a"></script>
 </body>
 </html>

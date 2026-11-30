@@ -8,6 +8,7 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 1. Open `index.html` in a modern browser (Chrome, Edge, Firefox). You can double-click the file, or host the folder on GitHub Pages.
 2. On the **Data** tab, choose or drag in your `Project_updated.xlsx`.
 3. Use the tabs. The **Wave** filter at the top applies to every tab.
+4. The **🌙 Dark view / ☀️ Light view** button in the header switches the colours. The browser remembers your choice (only the word "light" or "dark" is saved, never any data).
 
 | Tab | What it shows |
 |---|---|

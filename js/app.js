@@ -117,6 +117,12 @@ document.getElementById('goToData').addEventListener('click', e => {
   showTab('data');
 });
 
+// Light / dark view: switch the colours and redraw the open tab so the charts follow.
+document.getElementById('themeToggle').addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  renderCurrentTab();
+});
+
 function showTab(name) {
   state.tab = name;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
@@ -838,7 +844,7 @@ function renderCycleTime() {
         showDefects && { label: 'Defects', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
         // Excluded items: a thick black X ("crossRot" is Chart.js' name for an X shape)
         excluded.length && { label: 'Excluded', data: excluded.map(toPoint), excluded: true,
-          pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 8, borderColor: '#000', borderWidth: 3, pointHoverBorderWidth: 3 },
+          pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 8, borderColor: COLORS.ink, borderWidth: 3, pointHoverBorderWidth: 3 },
         hasStats && pLine('50th', p50, COLORS.teal),
         hasStats && pLine('85th', p85, COLORS.amber),
         hasStats && pLine('95th', p95, COLORS.red)

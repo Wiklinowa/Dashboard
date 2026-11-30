@@ -12,7 +12,10 @@ const COLORS = {
   amber: '#E9A23B',
   red:   '#C8553D',
   slate: '#5B6B7F',
-  light: '#9DB4CC'
+  light: '#9DB4CC',
+  ink:   '#000000',  // black: the ✕ of excluded points
+  box:   '#E4E8EE',  // grey total boxes above bars
+  boxLine: '#C9D1DB'
 };
 
 /* ---------- Statistics ---------- */
@@ -204,6 +207,31 @@ Chart.defaults.plugins.legend.labels.boxWidth = 12;
 // Keep legend entries in the order the datasets are listed (even when a line is drawn on top).
 Chart.defaults.plugins.legend.labels.sort = (a, b) => a.datasetIndex - b.datasetIndex;
 
+/* ---------- Light / dark view ----------
+   The page colours live in css/style.css (":root" and ":root[data-theme=dark]").
+   Charts are drawn on a canvas, so their text, grid and helper colours are switched here.
+   Only the word "light" or "dark" is saved in the browser (localStorage) – no project data. */
+const CHART_THEMES = {
+  light: { navy: '#1F3A5F', slate: '#5B6B7F', ink: '#000000', box: '#E4E8EE', boxLine: '#C9D1DB', grid: 'rgba(0, 0, 0, .1)' },
+  dark:  { navy: '#C9D7E8', slate: '#9AA9BA', ink: '#FFFFFF', box: '#2A3646', boxLine: '#46566B', grid: 'rgba(255, 255, 255, .12)' }
+};
+
+function applyTheme(theme) {
+  const t = CHART_THEMES[theme] ? theme : 'light';
+  const c = CHART_THEMES[t];
+  document.documentElement.dataset.theme = t;
+  Object.assign(COLORS, { navy: c.navy, slate: c.slate, ink: c.ink, box: c.box, boxLine: c.boxLine });
+  Chart.defaults.color = c.slate;
+  Chart.defaults.borderColor = c.grid;
+  const button = document.getElementById('themeToggle');
+  if (button) button.textContent = t === 'dark' ? '☀️ Light view' : '🌙 Dark view';
+  try { localStorage.setItem('dashboardTheme', t); } catch (e) { /* private mode – just don't remember */ }
+}
+
+let savedTheme = 'light';
+try { savedTheme = localStorage.getItem('dashboardTheme') || 'light'; } catch (e) { /* ignore */ }
+applyTheme(savedTheme);
+
 // Remember every chart so we can delete it before drawing a new one
 // on the same canvas (Chart.js requires this).
 const chartRegistry = {};
@@ -319,8 +347,8 @@ const barTotals = {
       const width = Math.max(ctx.measureText(text).width + 10, 20);
       const height = 18;
       const boxTop = top - height - 4;
-      ctx.fillStyle = '#E4E8EE';
-      ctx.strokeStyle = '#C9D1DB';
+      ctx.fillStyle = COLORS.box;
+      ctx.strokeStyle = COLORS.boxLine;
       ctx.beginPath();
       ctx.roundRect(x - width / 2, boxTop, width, height, 3);
       ctx.fill();
