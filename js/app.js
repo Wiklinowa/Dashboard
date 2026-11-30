@@ -205,7 +205,7 @@ function iterationNumbers(n, weeks, items) {
 const SUMMARY_TILES = [
   { key: 'throughput',  label: 'Throughput',         fmt: v => v + ' items',      higherIsBetter: true },
   { key: 'perWeek',     label: 'Items per week',     fmt: v => round(v),          higherIsBetter: true },
-  { key: 'p50',         label: 'Median CT (P50)',    fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
+  { key: 'p50',         label: 'CT 50th percentile', fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
   { key: 'p85',         label: 'CT 85th percentile', fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
   { key: 'sleHit',      label: 'SLE hit rate',       fmt: v => round(v) + '%',    higherIsBetter: true,  unit: ' pp' },
   { key: 'defectShare', label: 'Defect share',       fmt: v => round(v) + '%',    higherIsBetter: false, unit: ' pp' },
