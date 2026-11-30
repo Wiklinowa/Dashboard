@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261130a">
+  <link rel="stylesheet" href="css/style.css?v=20261130b">
 </head>
 <body>
 
@@ -73,6 +73,20 @@
       </div>
 
       <div class="kpis" id="dataKpis"></div>
+
+      <!-- Iteration summary for the review meeting (drawn by renderIterationSummary in js/app.js) -->
+      <div class="card" id="sumCard" hidden>
+        <div class="card-head">
+          <h2>Iteration summary</h2>
+          <label class="inline-label">Iteration
+            <select id="sumIteration"></select>
+          </label>
+        </div>
+        <p class="muted small" id="sumInfo"></p>
+        <div class="kpis sum-kpis" id="sumKpis"></div>
+        <p class="muted small">Arrows compare with the previous iteration: <span class="delta good">green = better</span>, <span class="delta bad">red = worse</span>.
+          The Wave filter at the top applies.</p>
+      </div>
 
       <div class="card" id="dataTableCard" hidden>
         <div class="card-head">
@@ -226,6 +240,13 @@
         <div class="tail-scale" id="tailScale"></div>
         <div class="tail-verdict" id="tailVerdict"></div>
         <div class="table-wrap"><table id="tailTable"></table></div>
+      </div>
+      <!-- SLE hit rate (drawn by renderSleHitRate in js/app.js) -->
+      <div class="card">
+        <h2>SLE hit rate</h2>
+        <p class="muted small" id="sleInfo"></p>
+        <div class="kpis compact" id="sleKpis"></div>
+        <div class="chart-box"><canvas id="sleChart"></canvas></div>
       </div>
       <div class="card">
         <h2>Statistics by type</h2>
@@ -451,6 +472,15 @@
         <!-- Detail panel for the clicked PBI -->
         <div class="card" id="iaDetail" hidden></div>
 
+        <!-- Pareto of Blocked reasons -->
+        <div class="card">
+          <h2>Blocked reasons (Pareto)</h2>
+          <p class="muted">Blocked days per Reason, largest first. The line shows the cumulative share – the reasons on the left are the ones to fix first.</p>
+          <div class="chart-box"><canvas id="iaParetoChart"></canvas></div>
+          <div class="table-wrap"><table class="ia-table" id="iaParetoTable"></table></div>
+          <div class="exec-summary" id="iaParetoSummary"></div>
+        </div>
+
         <!-- 5. Average days per status per PBI -->
         <div class="card">
           <h2>Average days per status per PBI</h2>
@@ -485,10 +515,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261130a"></script>
-  <script src="js/data.js?v=20261130a"></script>
-  <script src="js/app.js?v=20261130a"></script>
-  <script src="js/pbc.js?v=20261130a"></script>
-  <script src="js/items.js?v=20261130a"></script>
+  <script src="js/utils.js?v=20261130b"></script>
+  <script src="js/data.js?v=20261130b"></script>
+  <script src="js/app.js?v=20261130b"></script>
+  <script src="js/pbc.js?v=20261130b"></script>
+  <script src="js/items.js?v=20261130b"></script>
 </body>
 </html>

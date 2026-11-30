@@ -26,6 +26,14 @@ function filtered() {
   };
 }
 
+/**
+ * SLE (Service Level Expectation) = 85th percentile of cycle time of ALL items in the file.
+ * Filters do not change it, so it is the same number on every tab.
+ */
+function teamSle() {
+  return percentile(state.data.items.map(i => i.ct).filter(v => v !== null && Number.isFinite(v)), 85);
+}
+
 /** Distinct iteration numbers (in order) for the given weeks. */
 function iterationsOf(weeks) {
   return [...new Set(weeks.map(w => w.iteration))].filter(i => i !== null).sort((a, b) => a - b);
@@ -158,6 +166,94 @@ function renderData() {
 
   document.getElementById('dataTableCard').hidden = false;
   drawDataTable();
+  renderIterationSummary();
+}
+
+/* ---------- Iteration summary (Data tab) ----------
+   Key lagging numbers of one iteration, compared with the previous iteration. */
+document.getElementById('sumIteration').addEventListener('change', () => renderIterationSummary());
+
+/** All summary numbers for one iteration (null = not available). */
+function iterationNumbers(n, weeks, items) {
+  const done = items.filter(i => i.iteration === n && i.close);
+  const cts = done.map(i => i.ct).filter(v => v !== null);
+  const weekCount = weeks.filter(w => w.iteration === n).length;
+  const sle = teamSle();
+
+  // Blocked % and flow efficiency come from the StatusLog sheet (Item analysis), if there is one.
+  let blocked = null, flow = null;
+  if (state.data.statusLog && typeof buildItemAnalysis === 'function') {
+    const pbis = buildItemAnalysis().pbis.filter(p => p.iteration === n && (state.wave === 'ALL' || p.wave === state.wave));
+    const total = sum(pbis.map(p => p.totalDays));
+    if (total) {
+      blocked = 100 * sum(pbis.map(p => p.blockedDays)) / total;
+      flow = 100 * sum(pbis.map(p => p.days['Committed'] + p.days['Testing'])) / total;
+    }
+  }
+  return {
+    throughput: done.length,
+    perWeek: weekCount ? done.length / weekCount : null,
+    defectShare: done.length ? 100 * done.filter(i => i.type === 'Defect').length / done.length : null,
+    p50: cts.length ? percentile(cts, 50) : null,
+    p85: cts.length ? percentile(cts, 85) : null,
+    sleHit: cts.length ? 100 * cts.filter(c => c <= sle).length / cts.length : null,
+    blocked, flow
+  };
+}
+
+// The tiles: label, how to show the value, and whether a higher number is better.
+const SUMMARY_TILES = [
+  { key: 'throughput',  label: 'Throughput',         fmt: v => v + ' items',      higherIsBetter: true },
+  { key: 'perWeek',     label: 'Items per week',     fmt: v => round(v),          higherIsBetter: true },
+  { key: 'p50',         label: 'Median CT (P50)',    fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
+  { key: 'p85',         label: 'CT 85th percentile', fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
+  { key: 'sleHit',      label: 'SLE hit rate',       fmt: v => round(v) + '%',    higherIsBetter: true,  unit: ' pp' },
+  { key: 'defectShare', label: 'Defect share',       fmt: v => round(v) + '%',    higherIsBetter: false, unit: ' pp' },
+  { key: 'blocked',     label: '% time Blocked',     fmt: v => round(v) + '%',    higherIsBetter: false, unit: ' pp' },
+  { key: 'flow',        label: 'Flow efficiency',    fmt: v => round(v) + '%',    higherIsBetter: true,  unit: ' pp' }
+];
+
+function renderIterationSummary() {
+  const { weeks, items } = filtered();
+  const iterations = iterationsOf(weeks).filter(n => items.some(i => i.iteration === n));
+  document.getElementById('sumCard').hidden = !iterations.length;
+  if (!iterations.length) return;
+
+  // Default = the latest iteration.
+  const select = document.getElementById('sumIteration');
+  const wanted = iterations.includes(Number(select.value)) ? select.value : String(iterations[iterations.length - 1]);
+  select.replaceChildren(...iterations.map(n => { const o = el('option', '', 'Iteration ' + n); o.value = String(n); return o; }));
+  select.value = wanted;
+
+  const n = Number(wanted);
+  const index = iterations.indexOf(n);
+  const previous = index > 0 ? iterations[index - 1] : null;
+  const now = iterationNumbers(n, weeks, items);
+  const before = previous !== null ? iterationNumbers(previous, weeks, items) : null;
+
+  const iterWeeks = weeks.filter(w => w.iteration === n);
+  document.getElementById('sumInfo').textContent =
+    `Iteration ${n}: ${formatDate(iterWeeks[0].start)} – ${formatDate(iterWeeks[iterWeeks.length - 1].end || iterWeeks[iterWeeks.length - 1].start)}` +
+    ` (${iterWeeks.length} week${iterWeeks.length === 1 ? '' : 's'}) · SLE = ${teamSle()} days` +
+    (previous !== null ? ` · compared with Iteration ${previous}` : ' · first iteration, nothing to compare with');
+
+  const box = document.getElementById('sumKpis');
+  box.replaceChildren(...SUMMARY_TILES.filter(t => t.key !== 'blocked' && t.key !== 'flow' || now[t.key] !== null).map(t => {
+    const value = now[t.key];
+    const tile = el('div', 'kpi');
+    tile.append(el('div', 'label', t.label), el('div', 'value', value === null ? '–' : t.fmt(value)));
+    const old = before ? before[t.key] : null;
+    if (value !== null && old !== null) {
+      const diff = round(value - old);
+      const better = diff === 0 ? null : (diff > 0) === t.higherIsBetter;
+      const text = diff === 0 ? '= no change' : `${diff > 0 ? '↑' : '↓'} ${Math.abs(diff)}${t.unit || ''} (was ${t.fmt(old)})`;
+      tile.append(el('div', 'delta ' + (better === null ? 'same' : better ? 'good' : 'bad'), text));
+      if (better !== null) tile.classList.add(better ? 'teal' : 'red');
+    } else {
+      tile.append(el('div', 'delta same', before ? 'no data for the previous iteration' : '\u00a0'));
+    }
+    return tile;
+  }));
 }
 
 // Re-draw the table when the user types in the search box or changes the type filter.
@@ -617,6 +713,49 @@ function renderMonteCarlo() {
   });
 }
 
+/* ---------- SLE hit rate (Cycle Time tab) ----------
+   Share of finished items whose cycle time was within the SLE (P85 of all items).
+   By definition about 85% of all items hit it; per iteration it shows whether we keep the promise. */
+function renderSleHitRate(done) {
+  const sle = teamSle();
+  document.getElementById('sleInfo').textContent =
+    `Share of finished items with cycle time ≤ SLE of ${sle} days (85th percentile of all items in the file – the same on every tab). ` +
+    'Target: 85%. Uses the filters and excluded points of this tab.';
+  const hit = list => (list.length ? 100 * list.filter(i => i.ct <= sle).length / list.length : null);
+
+  const total = hit(done);
+  const missed = done.filter(i => i.ct > sle);
+  renderKpis('sleKpis', total === null
+    ? [{ label: 'SLE hit rate', value: '–', hint: 'no items', color: 'amber' }]
+    : [
+      { label: 'SLE', value: sle + ' d', hint: 'P85 of all items', color: 'amber' },
+      { label: 'SLE hit rate', value: round(total) + '%', hint: 'target 85%', color: total >= 85 ? 'teal' : 'red' },
+      { label: 'Within SLE', value: done.length - missed.length, hint: 'items', color: 'teal' },
+      { label: 'Above SLE', value: missed.length, hint: missed.length ? 'IDs: ' + missed.map(i => i.id).join(', ') : 'items', color: 'red' }
+    ]);
+
+  const iterations = [...new Set(done.map(i => i.iteration))].sort((a, b) => a - b);
+  const rates = iterations.map(n => { const list = done.filter(i => i.iteration === n); return { n, count: list.length, rate: hit(list) }; });
+  drawChart('sleChart', {
+    type: 'bar',
+    data: {
+      labels: rates.map(r => 'Iteration ' + r.n),
+      datasets: [
+        { label: 'SLE hit rate', data: rates.map(r => round(r.rate)), maxBarThickness: 90,
+          backgroundColor: rates.map(r => (r.rate >= 85 ? COLORS.teal : COLORS.red)) },
+        referenceLine('Target 85%', 85, rates.length, COLORS.amber)
+      ]
+    },
+    options: {
+      scales: { y: { min: 0, max: 110, ticks: { stepSize: 10, callback: v => (v <= 100 ? v + '%' : '') } } }, // 110 = room above 100% bars
+      plugins: {
+        legend: { labels: { filter: l => l.text !== 'SLE hit rate' } },
+        tooltip: { callbacks: { afterLabel: c => c.datasetIndex === 0 ? `${rates[c.dataIndex].count} items finished` : '' } }
+      }
+    }
+  });
+}
+
 /** Executive summary box: a short list of sentences under a chart (empty list = hide). */
 function renderSummary(id, sentences) {
   const box = document.getElementById(id);
@@ -766,6 +905,7 @@ function renderCycleTime() {
   ].filter(Boolean);
   renderTable('ctTable', statColumns('Group'), type === 'ALL' ? groups : groups.slice(1));
   renderTailAnalysis(done);
+  renderSleHitRate(done);
 }
 
 /* ---------- Excluding dots on the Cycle Time scatterplot ----------

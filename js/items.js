@@ -154,8 +154,7 @@ function buildItemAnalysis() {
   });
 
   // SLE = 85th percentile of CT over all PBIs of the dataset (with or without StatusLog).
-  const allCts = state.data.items.map(i => i.ct).filter(v => v !== null && Number.isFinite(v));
-  const sle = percentile(allCts, 85);
+  const sle = teamSle();
 
   itemAnalysisCache = { data: state.data, pbis, warnings, sle };
   return itemAnalysisCache;
@@ -240,6 +239,7 @@ function renderItemAnalysis() {
   renderTimeline(shown, sle);
   renderItemDetail(shown, sle);
   renderCfd(shown, weeks);
+  renderBlockedPareto(shown);
 }
 
 /** KPI cards: number of PBIs, median CT, SLE, total days, % time Blocked. */
@@ -616,4 +616,56 @@ function renderCfd(shown, weeks) {
       }
     }
   });
+}
+
+/* ---------- 7. Pareto of Blocked reasons ---------- */
+
+function renderBlockedPareto(shown) {
+  // Add up the Blocked days per Reason (each Blocked segment counts once).
+  const byReason = {};
+  shown.forEach(p => p.segments.filter(s => s.status === 'Blocked').forEach(s => {
+    const reason = s.reason || '(no reason given)';
+    const r = byReason[reason] = byReason[reason] || { reason, days: 0, times: 0, pbis: new Set() };
+    r.days += s.days; r.times++; r.pbis.add(p.id);
+  }));
+  const rows = Object.values(byReason).sort((a, b) => b.days - a.days || b.times - a.times);
+  const total = sum(rows.map(r => r.days));
+  let running = 0;
+  rows.forEach(r => { r.share = total ? 100 * r.days / total : 0; running += r.days; r.cumulative = total ? 100 * running / total : 0; });
+
+  drawChart('iaParetoChart', {
+    type: 'bar',
+    data: {
+      labels: rows.map(r => r.reason),
+      datasets: [
+        { label: 'Blocked days', data: rows.map(r => r.days), backgroundColor: STATUS_COLORS['Blocked'], maxBarThickness: 90, order: 2 },
+        { type: 'line', label: 'Cumulative %', data: rows.map(r => round(r.cumulative)), yAxisID: 'y1',
+          borderColor: COLORS.navy, backgroundColor: COLORS.navy, pointRadius: 4, order: 1 }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { font: { size: 14 } } },
+        y: { beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, title: { display: true, text: 'Blocked days' } },
+        y1: { position: 'right', min: 0, max: 110, grid: { drawOnChartArea: false },
+              ticks: { stepSize: 20, callback: v => (v <= 100 ? v + '%' : '') } }
+      },
+      plugins: { legend: { labels: { font: { size: 14 } } } }
+    }
+  });
+
+  fillSimpleTable('iaParetoTable', ['Reason', 'Blocked days', 'Share', 'Cumulative', 'Times blocked', 'PBIs'],
+    rows.map(r => [r.reason, String(r.days), round(r.share) + '%', round(r.cumulative) + '%', String(r.times), [...r.pbis].join(', ')]));
+
+  // Short summary: which reasons cause (about) 80% of the blocked days.
+  const top = [];
+  for (const r of rows) { top.push(r); if (r.cumulative >= 80) break; }
+  renderSummary('iaParetoSummary', !rows.length ? ['No Blocked time for the selected PBIs.'] : [
+    `${total} blocked day${total === 1 ? '' : 's'} in ${sum(rows.map(r => r.times))} blocking event${sum(rows.map(r => r.times)) === 1 ? '' : 's'}, ${rows.length} different reason${rows.length === 1 ? '' : 's'}.`,
+    `The biggest cause is “${rows[0].reason}” with ${rows[0].days} days (${round(rows[0].share)}% of all blocked time).`,
+    rows.length > 1
+      ? `${top.map(r => '“' + r.reason + '”').join(' and ')} together cause ${round(top[top.length - 1].cumulative)}% of the blocked days – start improving there.`
+      : 'Only one reason so far – removing it would remove all blocked time.'
+  ]);
 }

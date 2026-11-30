@@ -341,3 +341,11 @@ td.num, th.num { text-align: right; }
 .exec-summary h3 { margin: 0 0 6px; font-size: 14px; color: var(--navy); text-transform: uppercase; letter-spacing: .03em; }
 .exec-summary ul { margin: 0; padding-left: 18px; }
 .exec-summary li { margin-bottom: 4px; }
+
+/* ---------- Iteration summary (Data tab) ---------- */
+.sum-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 10px 0; }
+.sum-kpis .value { font-size: 28px; }
+.delta { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.delta.good { color: var(--teal); }
+.delta.bad { color: var(--red); }
+.delta.same { color: var(--slate); font-weight: 400; }
