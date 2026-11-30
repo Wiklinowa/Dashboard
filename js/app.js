@@ -300,8 +300,8 @@ function weeklyThroughput(weeks, items) {
 }
 
 /* ---------- Tab filter bars (Iteration / Week / Type / Effort) ----------
-   Throughput and Cycle Time each have the same filter bar. The ids start
-   with a short prefix: "tp" (Throughput) or "ct" (Cycle Time),
+   Throughput, Cycle Time and SPs vs CT each have the same filter bar. The ids start
+   with a short prefix: "tp" (Throughput), "ct" (Cycle Time) or "sp" (SPs vs CT),
    e.g. tpIteration, tpWeek, tpType, tpReset.
    The Effort filter is optional – only Cycle Time has it (ctEffort). */
 
@@ -399,6 +399,7 @@ function fillMulti(multiId, allText, pluralName, options) {
 
 wireFilterBar('tp', () => renderThroughput());
 wireFilterBar('ct', () => renderCycleTime());
+wireFilterBar('sp', () => renderStoryPoints());
 
 /**
  * Fill a <select> with options, keeping the current choice if it still exists.
@@ -1044,13 +1045,17 @@ function renderTailAnalysis(done) {
    TAB: STORY POINTS vs CYCLE TIME – do estimates predict duration?
    ========================================================= */
 function renderStoryPoints() {
-  const { items } = filtered();
-  const stories   = items.filter(i => i.type === 'US' && i.ct !== null);
-  const estimated = stories.filter(i => i.effort !== null);
+  // The filter bar (Iteration / Week / Type) decides which items are used.
+  // Only items with story points (Effort) can be compared – in practice User Stories.
+  const { items } = filterBarSelection('sp');
+  const finished  = items.filter(i => i.ct !== null);
+  const estimated = finished.filter(i => i.effort !== null);
+  const unestimatedStories = finished.filter(i => i.type === 'US' && i.effort === null).length;
   const r = pearson(estimated.map(i => i.effort), estimated.map(i => i.ct));
 
   renderKpis('spKpis', [
-    { label: 'Estimated stories', value: estimated.length, hint: `${stories.length - estimated.length} without estimate` },
+    { label: 'Estimated stories', value: estimated.length,
+      hint: estimated.length ? `${unestimatedStories} User Stories without estimate` : 'no items with story points in this selection' },
     { label: 'Correlation (r)',   value: round(r, 2), hint: describeCorrelation(r), color: Math.abs(r) < 0.3 ? 'amber' : 'teal' },
     { label: 'Explained by size', value: Math.round(r * r * 100) + '%', hint: 'of cycle-time variation (r²)' },
     { label: 'Avg days per point', value: round(sum(estimated.map(i => i.ct)) / (sum(estimated.map(i => i.effort)) || 1)) }
