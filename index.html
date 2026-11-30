@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261201a">
+  <link rel="stylesheet" href="css/style.css?v=20261201b">
 </head>
 <body>
 
@@ -214,7 +214,7 @@
       </div>
       <div class="card">
         <h2>Cycle time scatterplot</h2>
-        <p class="muted small">Each dot is one finished item (calendar days from Open to Close, inclusive). Lines show the 50th / 85th / 95th percentile.<br>Double-click a dot to leave it out of the statistics (it turns into a black ✕); click the ✕ to bring it back.</p>
+        <p class="muted small">Each dot is one finished item (calendar days from Open to Close, inclusive). Lines show the 50th / 85th / 95th percentile; the coloured bands show the zones: green = below the 50th, yellow = 50th–85th, orange = 85th–95th, red = above the 95th.<br>Double-click a dot to leave it out of the statistics (it turns into a black ✕); click the ✕ to bring it back.</p>
         <div class="chart-box tall"><canvas id="ctScatter"></canvas></div>
       </div>
       <div class="grid-2">
@@ -243,6 +243,7 @@
         <p class="muted small" id="sleInfo"></p>
         <div class="kpis compact" id="sleKpis"></div>
         <div class="chart-box"><canvas id="sleChart"></canvas></div>
+        <div class="exec-summary" id="sleSummary" hidden></div>
       </div>
       <div class="card">
         <h2>Statistics by type</h2>
@@ -522,10 +523,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261201a"></script>
-  <script src="js/data.js?v=20261201a"></script>
-  <script src="js/app.js?v=20261201a"></script>
-  <script src="js/pbc.js?v=20261201a"></script>
-  <script src="js/items.js?v=20261201a"></script>
+  <script src="js/utils.js?v=20261201b"></script>
+  <script src="js/data.js?v=20261201b"></script>
+  <script src="js/app.js?v=20261201b"></script>
+  <script src="js/pbc.js?v=20261201b"></script>
+  <script src="js/items.js?v=20261201b"></script>
 </body>
 </html>

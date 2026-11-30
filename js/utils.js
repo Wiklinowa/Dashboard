@@ -360,6 +360,69 @@ const barTotals = {
   }
 };
 
+/**
+ * Chart.js plugin that writes the VALUE of every single bar above it, in the same
+ * small grey box as barTotals. Use it for bars side by side (not stacked),
+ * e.g. "Average" and "Median" per iteration. Empty bars (null) get no box.
+ * Usage: plugins: [barValues]
+ */
+const barValues = {
+  id: 'barValues',
+  afterDatasetsDraw(chart) {
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.font = '600 11px ' + Chart.defaults.font.family;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    chart.data.datasets.forEach((dataset, d) => {
+      const isBar = !dataset.type || dataset.type === 'bar';
+      if (!isBar || !chart.isDatasetVisible(d)) return;
+      chart.getDatasetMeta(d).data.forEach((bar, index) => {
+        const value = dataset.data[index];
+        if (value === null || value === undefined) return;
+        const text = String(value);
+        const width = Math.max(ctx.measureText(text).width + 10, 20);
+        const height = 18;
+        const boxTop = bar.y - height - 4;
+        ctx.fillStyle = COLORS.box;
+        ctx.strokeStyle = COLORS.boxLine;
+        ctx.beginPath();
+        ctx.roundRect(bar.x - width / 2, boxTop, width, height, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = COLORS.navy;
+        ctx.fillText(text, bar.x, boxTop + height / 2 + 0.5);
+      });
+    });
+    ctx.restore();
+  }
+};
+
+/**
+ * Chart.js plugin that paints coloured horizontal bands behind a chart,
+ * e.g. the cycle-time zones below/between/above the percentiles.
+ * Usage: plugins: [yBands], options: { plugins: { yBands: { bands: [{ from, to, color }] } } }
+ * ("to: null" = up to the top of the chart).
+ */
+const yBands = {
+  id: 'yBands',
+  beforeDatasetsDraw(chart, args, options) {
+    const bands = (options && options.bands) || [];
+    const y = chart.scales.y, area = chart.chartArea;
+    if (!bands.length || !y) return;
+    const ctx = chart.ctx;
+    ctx.save();
+    bands.forEach(b => {
+      const top = b.to === null ? area.top : Math.max(area.top, y.getPixelForValue(b.to));
+      const bottom = Math.min(area.bottom, y.getPixelForValue(b.from));
+      if (bottom <= top) return;
+      ctx.fillStyle = b.color;
+      ctx.fillRect(area.left, top, area.right - area.left, bottom - top);
+    });
+    ctx.restore();
+  }
+};
+
 /** Horizontal reference line (e.g. average or percentile) for bar/line charts. */
 function referenceLine(label, value, length, color) {
   return {

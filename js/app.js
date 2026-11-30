@@ -764,6 +764,25 @@ function renderSleHitRate(done) {
       }
     }
   });
+
+  // Short interpretation under the chart
+  if (total === null) { renderSummary('sleSummary', []); return; }
+  const below = rates.filter(r => r.rate < 85);
+  const small = below.filter(r => r.count < 10);
+  const last = rates[rates.length - 1];
+  renderSummary('sleSummary', [
+    `${round(total)}% of the finished items (${done.length - missed.length} of ${done.length}) were done within the SLE of ${sle} days – ` +
+      (total >= 85 ? 'the team keeps its promise overall.' : 'below the 85% target, so the promise is not kept overall.'),
+    below.length
+      ? `Below target: ${below.map(r => `Iteration ${r.n} (${round(r.rate)}%, ${r.count - Math.round(r.rate * r.count / 100)} of ${r.count} items late)`).join(', ')}. ` +
+        'Look at the late items of these iterations – what made them slow (waiting, blockers, size)?'
+      : 'Every iteration reached the 85% target.',
+    `Latest iteration ${last.n}: ${round(last.rate)}% – ${last.rate >= 85 ? 'on target.' : 'below target, worth discussing in the retrospective.'}`,
+    small.length
+      ? `Careful: ${small.length === 1 ? 'this iteration has' : 'these iterations have'} fewer than 10 items, so one late item changes the rate a lot – ` +
+        'treat a single red bar as a reason to talk, not as an alarm.'
+      : ''
+  ].filter(Boolean));
 }
 
 /** Executive summary box: a short list of sentences under a chart (empty list = hide). */
@@ -836,8 +855,18 @@ function renderCycleTime() {
     borderColor: color, borderDash: [6, 4], borderWidth: 2, pointRadius: 0
   });
 
+  // Coloured zones behind the dots: green below the median, yellow up to the 85th,
+  // orange up to the 95th, red above it (light colours so the dots stay readable).
+  const zones = hasStats ? [
+    { from: 0,   to: p50,  color: 'rgba(42, 157, 143, .13)' },  // green
+    { from: p50, to: p85,  color: 'rgba(233, 196, 106, .20)' }, // yellow
+    { from: p85, to: p95,  color: 'rgba(240, 140, 60, .18)' },  // orange
+    { from: p95, to: null, color: 'rgba(200, 85, 61, .15)' }    // red
+  ] : [];
+
   drawChart('ctScatter', {
     type: 'scatter',
+    plugins: [yBands],
     data: {
       datasets: [
         showUS && { label: 'User Stories', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
@@ -859,6 +888,7 @@ function renderCycleTime() {
         y: { beginAtZero: true, title: { display: true, text: 'Cycle time (days)' } }
       },
       plugins: {
+        yBands: { bands: zones },
         tooltip: {
           callbacks: {
             label: ctx => !ctx.raw.id ? ctx.dataset.label
@@ -882,6 +912,7 @@ function renderCycleTime() {
   drawChart('ctHist', {
     type: 'bar',
     data: { labels: hist.labels, datasets: [{ label: 'Items', data: hist.counts, backgroundColor: COLORS.blue }] },
+    plugins: [barValues], // number above each bar
     options: {
       plugins: { legend: { display: false } },
       scales: {
@@ -904,7 +935,8 @@ function renderCycleTime() {
         { label: 'Median',  data: iterations.map(n => ctOfIter(n).length ? median(ctOfIter(n)) : null), backgroundColor: COLORS.light, maxBarThickness: 90 }
       ]
     },
-    options: { scales: { y: { beginAtZero: true, title: { display: true, text: 'Days' } } } }
+    plugins: [barValues], // number above each bar
+    options: { scales: { y: { beginAtZero: true, grace: '12%', title: { display: true, text: 'Days' } } } }
   });
 
   // Statistics table (rows for a hidden type are left out)
@@ -1213,7 +1245,16 @@ function renderBugs() {
       labels: tp.map(t => t.week.name),
       datasets: [{ label: 'Defects', data: tp.map(t => t.defects), backgroundColor: COLORS.red }]
     },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    plugins: [iterationBrackets], // brackets under the weeks, like on Throughput
+    options: {
+      layout: { padding: { bottom: 34 } }, // room for the brackets
+      plugins: { legend: { display: false }, iterationBrackets: { groups: iterationGroups(weeks) } },
+      scales: {
+        // Short labels ("W5" instead of "Week 5") so they fit in the half-width card; the tooltip shows the full name.
+        x: { ticks: { maxRotation: 0, autoSkip: false, callback(v) { return String(this.getLabelForValue(v)).replace(/^Week\s*/i, 'W'); } } },
+        y: { beginAtZero: true, ticks: { precision: 0 } }
+      }
+    }
   });
 
   // Per wave: stacked US vs defects; tooltip shows the defect percentage.
