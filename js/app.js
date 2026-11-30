@@ -303,7 +303,8 @@ function weeklyThroughput(weeks, items) {
    Throughput, Cycle Time and SPs vs CT each have the same filter bar. The ids start
    with a short prefix: "tp" (Throughput), "ct" (Cycle Time) or "sp" (SPs vs CT),
    e.g. tpIteration, tpWeek, tpType, tpReset.
-   The Effort filter is optional – only Cycle Time has it (ctEffort). */
+   The Effort filter is optional – only Cycle Time has it (ctEffort).
+   The Type filter is optional too – SPs vs CT has none. */
 
 /** Is this filter a drop-down with check-boxes (<details class="multi">) instead of a normal <select>? */
 const isMulti = element => element.tagName === 'DETAILS';
@@ -312,7 +313,7 @@ const isMulti = element => element.tagName === 'DETAILS';
 function wireFilterBar(prefix, render) {
   const iteration = document.getElementById(prefix + 'Iteration');
   const week      = document.getElementById(prefix + 'Week');
-  const type      = document.getElementById(prefix + 'Type');
+  const type      = document.getElementById(prefix + 'Type');   // may not exist
   const effort    = document.getElementById(prefix + 'Effort'); // may not exist
 
   iteration.addEventListener('change', () => {
@@ -320,13 +321,13 @@ function wireFilterBar(prefix, render) {
     render();
   });
   week.addEventListener('change', () => render());
-  type.addEventListener('change', () => render());
+  if (type) type.addEventListener('change', () => render());
   if (effort) effort.addEventListener('change', () => render());
   [iteration, week].filter(isMulti).forEach(multi => wireMulti(multi, render));
 
   document.getElementById(prefix + 'Reset').addEventListener('click', () => {
     [iteration, week].forEach(e => isMulti(e) ? setAllChecked(e, true) : (e.value = 'ALL'));
-    type.value = 'ALL';
+    if (type) type.value = 'ALL';
     if (effort) effort.value = 'ALL';
     render();
   });
@@ -455,7 +456,9 @@ function filterBarSelection(prefix) {
 
   // Type filter: keep only User Stories or only Defects.
   // Weeks stay in the list even if they have 0 items of that type – this keeps averages honest.
-  const type = document.getElementById(prefix + 'Type').value;
+  // (SPs vs CT has no Type filter – it always looks at User Stories only.)
+  const typeSelect = document.getElementById(prefix + 'Type');
+  const type = typeSelect ? typeSelect.value : 'ALL';
 
   // Effort filter (only if this tab has one): a story-point value,
   // or "NONE" for items without an Effort value (e.g. most Defects).
@@ -1045,12 +1048,12 @@ function renderTailAnalysis(done) {
    TAB: STORY POINTS vs CYCLE TIME – do estimates predict duration?
    ========================================================= */
 function renderStoryPoints() {
-  // The filter bar (Iteration / Week / Type) decides which items are used.
-  // Only items with story points (Effort) can be compared – in practice User Stories.
+  // The filter bar (Iteration / Week) decides which items are used.
+  // Defects are always left out: they have no story points.
   const { items } = filterBarSelection('sp');
-  const finished  = items.filter(i => i.ct !== null);
+  const finished  = items.filter(i => i.type === 'US' && i.ct !== null);
   const estimated = finished.filter(i => i.effort !== null);
-  const unestimatedStories = finished.filter(i => i.type === 'US' && i.effort === null).length;
+  const unestimatedStories = finished.filter(i => i.effort === null).length;
   const r = pearson(estimated.map(i => i.effort), estimated.map(i => i.ct));
 
   renderKpis('spKpis', [

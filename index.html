@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261130d">
+  <link rel="stylesheet" href="css/style.css?v=20261130e">
 </head>
 <body>
 
@@ -257,7 +257,7 @@
     <!-- ================= TAB: STORY POINTS vs CYCLE TIME ================= -->
     <section class="panel" id="tab-spct">
       <div class="kpis" id="spKpis"></div>
-      <!-- Filters for this tab only – the same as on Throughput (they work together with the Wave filter at the top) -->
+      <!-- Filters for this tab only: Iteration and Week (they work together with the Wave filter at the top). Defects are always left out. -->
       <div class="card filter-bar">
         <div class="filter-field">Iteration
           <details class="multi" id="spIteration"><summary></summary><div class="multi-panel"></div></details>
@@ -265,13 +265,6 @@
         <div class="filter-field">Week
           <details class="multi" id="spWeek"><summary></summary><div class="multi-panel"></div></details>
         </div>
-        <label>Type
-          <select id="spType">
-            <option value="ALL">All types</option>
-            <option value="US">User Story</option>
-            <option value="Defect">Defect</option>
-          </select>
-        </label>
         <button class="btn btn-light" id="spReset">Show all</button>
         <span class="filter-period" id="spPeriod"></span>
       </div>
@@ -533,10 +526,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261130d"></script>
-  <script src="js/data.js?v=20261130d"></script>
-  <script src="js/app.js?v=20261130d"></script>
-  <script src="js/pbc.js?v=20261130d"></script>
-  <script src="js/items.js?v=20261130d"></script>
+  <script src="js/utils.js?v=20261130e"></script>
+  <script src="js/data.js?v=20261130e"></script>
+  <script src="js/app.js?v=20261130e"></script>
+  <script src="js/pbc.js?v=20261130e"></script>
+  <script src="js/items.js?v=20261130e"></script>
 </body>
 </html>
