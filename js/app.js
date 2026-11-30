@@ -588,7 +588,6 @@ document.getElementById('mcRun').addEventListener('click', () => state.data && r
 
 function renderMonteCarlo() {
   // Read the settings (with sensible limits).
-  const type    = document.getElementById('mcType').value;
   const runs    = clamp(document.getElementById('mcRuns').value, 1000, 100000, 10000);
   const weeksA  = clamp(document.getElementById('mcWeeks').value, 1, 104, 4);
   const backlog = clamp(document.getElementById('mcBacklog').value, 1, 5000, 20);
@@ -596,14 +595,15 @@ function renderMonteCarlo() {
   document.getElementById('mcBacklogLabel').textContent = backlog;
 
   const { weeks, items } = filtered();
-  const relevant = type === 'US' ? items.filter(i => i.type === 'US') : items;
+  // Only User Stories are forecast – Defects are always left out.
+  const relevant = items.filter(i => i.type === 'US');
 
   // The "samples" are the real weekly throughput values, e.g. [0, 1, 0, 4, 4, 4, …]
   const samples = weeklyThroughput(weeks, relevant).map(t => t.total);
   const pick = () => samples[Math.floor(Math.random() * samples.length)];
 
   if (!samples.length || sum(samples) === 0) {
-    renderKpis('mcHowManyKpis', [{ label: 'Not enough data', value: '–', hint: 'No items finished in the selected weeks', color: 'red' }]);
+    renderKpis('mcHowManyKpis', [{ label: 'Not enough data', value: '–', hint: 'No User Stories finished in the selected weeks', color: 'red' }]);
     renderKpis('mcWhenKpis', []);
     ['mcHowManyChartSummary', 'mcWhenChartSummary'].forEach(id => renderSummary(id, []));
     return;
@@ -653,7 +653,7 @@ function renderMonteCarlo() {
       `${a95} items is the "safe" number (95%).`,
     `The most frequent result was ${histA.labels[histMode]} items (${round(100 * histA.counts[histMode] / runs)}% of simulations); ` +
       `results range from ${Math.min(...howMany)} to ${Math.max(...howMany)} items.`,
-    `Based on ${samples.length} past weeks (average ${round(avgTp)} items per week` +
+    `Based on ${samples.length} past weeks of User Stories only, Defects left out (average ${round(avgTp)} per week` +
       (zeroWeeks ? `, ${zeroWeeks} week${zeroWeeks === 1 ? '' : 's'} with nothing finished` : '') + '). ' +
       (spreadA <= Math.max(2, 0.25 * a50)
         ? 'The gap between the likely and the safe number is small, so the forecast is fairly reliable.'

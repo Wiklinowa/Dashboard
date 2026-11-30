@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261130e">
+  <link rel="stylesheet" href="css/style.css?v=20261130f">
 </head>
 <body>
 
@@ -149,15 +149,9 @@
         <h2>Forecast settings</h2>
         <p class="muted small">
           Monte Carlo replays your real weekly throughput thousands of times in random order
-          to show the range of likely outcomes.
+          to show the range of likely outcomes. Only User Stories are counted – Defects are left out.
         </p>
         <div class="form-row">
-          <label>Count items of type
-            <select id="mcType">
-              <option value="ALL">All items</option>
-              <option value="US">User Stories only</option>
-            </select>
-          </label>
           <label>Number of simulations
             <input type="number" id="mcRuns" value="10000" min="1000" max="100000" step="1000">
           </label>
@@ -526,10 +520,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261130e"></script>
-  <script src="js/data.js?v=20261130e"></script>
-  <script src="js/app.js?v=20261130e"></script>
-  <script src="js/pbc.js?v=20261130e"></script>
-  <script src="js/items.js?v=20261130e"></script>
+  <script src="js/utils.js?v=20261130f"></script>
+  <script src="js/data.js?v=20261130f"></script>
+  <script src="js/app.js?v=20261130f"></script>
+  <script src="js/pbc.js?v=20261130f"></script>
+  <script src="js/items.js?v=20261130f"></script>
 </body>
 </html>
