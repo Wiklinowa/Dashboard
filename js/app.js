@@ -505,6 +505,7 @@ function renderMonteCarlo() {
   if (!samples.length || sum(samples) === 0) {
     renderKpis('mcHowManyKpis', [{ label: 'Not enough data', value: '–', hint: 'No items finished in the selected weeks', color: 'red' }]);
     renderKpis('mcWhenKpis', []);
+    ['mcHowManyChartSummary', 'mcWhenChartSummary'].forEach(id => renderSummary(id, []));
     return;
   }
 
@@ -540,6 +541,25 @@ function renderMonteCarlo() {
     }
   });
 
+  // Executive summary under chart A
+  const avgTp = mean(samples);
+  const zeroWeeks = samples.filter(v => v === 0).length;
+  const a50 = percentile(howMany, 50), a85 = percentile(howMany, 15), a95 = percentile(howMany, 5);
+  const histMode = histA.counts.indexOf(Math.max(...histA.counts));
+  const spreadA = a50 - a95;
+  renderSummary('mcHowManyChartSummary', [
+    `In the next ${weeksA} weeks the team will most likely finish about ${a50} items (50% chance of ${a50} or more).`,
+    `For a commitment, use ${a85} items – 85% of the ${runs.toLocaleString('en-GB')} simulations reached at least that many. ` +
+      `${a95} items is the "safe" number (95%).`,
+    `The most frequent result was ${histA.labels[histMode]} items (${round(100 * histA.counts[histMode] / runs)}% of simulations); ` +
+      `results range from ${Math.min(...howMany)} to ${Math.max(...howMany)} items.`,
+    `Based on ${samples.length} past weeks (average ${round(avgTp)} items per week` +
+      (zeroWeeks ? `, ${zeroWeeks} week${zeroWeeks === 1 ? '' : 's'} with nothing finished` : '') + '). ' +
+      (spreadA <= Math.max(2, 0.25 * a50)
+        ? 'The gap between the likely and the safe number is small, so the forecast is fairly reliable.'
+        : `The gap between the likely (${a50}) and the safe (${a95}) number is wide – weekly throughput varies a lot, so plan with the 85% value.`)
+  ]);
+
   // --- Question B: how many weeks to finish X items? ---
   // Each simulation: keep picking random past weeks until the backlog is done.
   const MAX_WEEKS = 520; // safety stop (10 years)
@@ -559,6 +579,24 @@ function renderMonteCarlo() {
   });
   renderKpis('mcWhenKpis', tiles);
 
+  // Executive summary under chart B
+  const b50 = percentile(howLong, 50), b85 = percentile(howLong, 85), b95 = percentile(howLong, 95);
+  const spreadB = b95 - b50;
+  const simple = avgTp ? Math.ceil(backlog / avgTp) : null;
+  renderSummary('mcWhenChartSummary', [
+    `Finishing ${backlog} items most likely takes ${b50} weeks (by ${dateFor(b50)}), but that is only a 50/50 chance.`,
+    `For a date you can promise, use ${b85} weeks – by ${dateFor(b85)} (85% of simulations finished by then). ` +
+      `The safe date is ${dateFor(b95)} (${b95} weeks, 95%).`,
+    `Simulations needed between ${Math.min(...howLong)} and ${Math.max(...howLong)} weeks. ` +
+      (spreadB <= Math.max(1, 0.25 * b50)
+        ? 'The likely and the safe date are close – the forecast is fairly reliable.'
+        : `The safe date is ${spreadB} weeks later than the likely one – keep a buffer and re-run the forecast every week.`),
+    simple !== null
+      ? `Check: ${backlog} items ÷ ${round(avgTp)} items per week ≈ ${simple} weeks. A plan based on the average ignores bad weeks – ` +
+        `that is why the 85% forecast (${b85} weeks) is ${b85 > simple ? 'longer' : 'not shorter'}.`
+      : ''
+  ].filter(Boolean));
+
   const histB = histogram(howLong);
   drawChart('mcWhenChart', {
     type: 'bar',
@@ -577,6 +615,15 @@ function renderMonteCarlo() {
       }
     }
   });
+}
+
+/** Executive summary box: a short list of sentences under a chart (empty list = hide). */
+function renderSummary(id, sentences) {
+  const box = document.getElementById(id);
+  box.hidden = !sentences.length;
+  const list = el('ul');
+  sentences.forEach(t => list.append(el('li', '', t)));
+  box.replaceChildren(el('h3', '', 'Executive summary'), list);
 }
 
 /** Turn an input value into a whole number between min and max. */

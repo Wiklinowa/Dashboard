@@ -308,7 +308,7 @@ function renderStatusShare(weekRows) {
       layout: { padding: { bottom: 34 } }, // room for the iteration brackets
       scales: {
         x: { stacked: true, ticks: { maxRotation: 0, autoSkip: false, font: { size: 13 } } },
-        y: { stacked: true, max: 100, ticks: { callback: v => v + '%', font: { size: 13 } } }
+        y: { stacked: true, min: 0, max: 110, ticks: { stepSize: 10, callback: v => (v <= 100 ? v + '%' : ''), font: { size: 13 } } } // 110 = room above the 100% bars
       },
       plugins: {
         iterationBrackets: { groups: iterationGroups(weekRows.map(r => r.week)) },

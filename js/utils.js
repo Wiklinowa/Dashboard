@@ -208,8 +208,24 @@ Chart.defaults.plugins.legend.labels.sort = (a, b) => a.datasetIndex - b.dataset
 // on the same canvas (Chart.js requires this).
 const chartRegistry = {};
 
+/**
+ * Bar charts: make the value axis a bit taller than the highest bar,
+ * so no bar touches the top of the chart. Skipped when a chart already sets its own max or grace.
+ */
+function addBarHeadroom(config) {
+  const datasets = (config.data && config.data.datasets) || [];
+  const hasBars = config.type === 'bar' || datasets.some(d => d && d.type === 'bar');
+  if (!hasBars) return;
+  config.options = config.options || {};
+  config.options.scales = config.options.scales || {};
+  const axis = config.options.indexAxis === 'y' ? 'x' : 'y';
+  const scale = config.options.scales[axis] = config.options.scales[axis] || {};
+  if (scale.max === undefined && scale.grace === undefined) scale.grace = '10%';
+}
+
 /** Draw (or redraw) a chart on the canvas with the given id. */
 function drawChart(canvasId, config) {
+  addBarHeadroom(config);
   if (chartRegistry[canvasId]) chartRegistry[canvasId].destroy();
   chartRegistry[canvasId] = new Chart(document.getElementById(canvasId), config);
 }
