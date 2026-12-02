@@ -389,58 +389,81 @@ td.num, th.num { text-align: right; }
 }
 .theme-toggle:hover { background: rgba(255, 255, 255, .12); }
 
-/* ---------- Monte Carlo: big date tiles and recommended planning date ---------- */
-.form-row label[hidden] { display: none; }
-.mc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
-@media (max-width: 1000px) { .mc-tiles { grid-template-columns: repeat(2, 1fr); } }
-.mc-tile {
-  position: relative;
-  overflow: hidden;
-  padding: 18px 20px;
-  border-radius: 12px;
-  color: #fff;
-  background: linear-gradient(135deg, #2A9D8F 0%, #1E7A6F 100%);
-  box-shadow: var(--shadow);
+/* ---------- Monte Carlo ---------- */
+/* Likelihood colours (same in light and dark view) */
+:root { --lk-red: #E0395A; --lk-orange: #F28C28; --lk-yellow: #E3C53E; --lk-green: #34A853; --lk-big: #1E8449; }
+:root[data-theme="dark"] { --lk-big: #4CC27A; }
+
+.form-row label[hidden], .mc-head-controls label[hidden] { display: none; }
+.mc-group { margin-top: 14px; }
+.mc-group-title { font-size: 12px; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
+.mc-range { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--track); }
+.mc-inputs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px; }
+.mc-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.mc-backlog { min-width: 300px; }
+.mc-big { font-size: 30px; font-weight: 700; color: var(--lk-big); line-height: 1.1; }
+.mc-slider-row { display: flex; align-items: center; gap: 12px; }
+.mc-slider-row input[type="range"] { flex: 1; accent-color: var(--lk-big); }
+.mc-slider-row input[type="number"] { width: 90px; }
+.help-dot {
+  display: inline-block; width: 18px; height: 18px; line-height: 18px; margin-left: 4px;
+  border-radius: 50%; text-align: center; font-size: 11px; font-weight: 700; cursor: help;
+  color: var(--lk-big); background: rgba(52, 168, 83, .15);
 }
-/* Soft decorative circle in the corner */
-.mc-tile::after {
-  content: "";
-  position: absolute;
-  right: -30px; top: -30px;
-  width: 110px; height: 110px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .10);
+
+.mc-section { margin-top: 16px; }
+.mc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.mc-title { font-size: 20px; margin-bottom: 4px; }
+.mc-head p { margin: 0; }
+.mc-head-controls { display: flex; gap: 12px; }
+.mc-head-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--slate); }
+.mc-head-controls input { width: 80px; }
+
+.mc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 10px 0 6px; font-size: 13px; }
+.mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mc-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.lk-red { background: var(--lk-red); }
+.lk-orange { background: var(--lk-orange); }
+.lk-yellow { background: var(--lk-yellow); }
+.lk-green { background: var(--lk-green); }
+
+/* Big gradient tiles */
+.mc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 8px; }
+@media (max-width: 1000px) { .mc-tiles { grid-template-columns: 1fr; } }
+.mc-tile {
+  position: relative; overflow: hidden;
+  padding: 18px 20px; border-radius: 12px; color: #fff; box-shadow: var(--shadow);
+}
+.mc-tile::after {   /* soft decorative circle in the corner */
+  content: ""; position: absolute; right: -30px; top: -30px;
+  width: 110px; height: 110px; border-radius: 50%; background: rgba(255, 255, 255, .10);
 }
 .mc-tile.p50 { background: linear-gradient(135deg, #3BAF8F 0%, #2A8C73 100%); }
 .mc-tile.p85 { background: linear-gradient(135deg, #2A9D8F 0%, #1E6F7A 100%); }
 .mc-tile.p95 { background: linear-gradient(135deg, #2C7DA0 0%, #1F5F80 100%); }
-.mc-tile.items { background: linear-gradient(135deg, #1F3A5F 0%, #2E6DA4 100%); }
 .mc-tile .label { font-size: 13px; font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .03em; }
 .mc-tile .value { font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
 .mc-tile .hint { font-size: 13px; opacity: .9; }
 .mc-tile .help {
   position: absolute; right: 12px; top: 12px; z-index: 1;
-  width: 20px; height: 20px; line-height: 20px;
-  border-radius: 50%; text-align: center;
-  font-size: 12px; font-weight: 700; cursor: help;
-  background: rgba(255, 255, 255, .25);
+  width: 20px; height: 20px; line-height: 20px; border-radius: 50%; text-align: center;
+  font-size: 12px; font-weight: 700; cursor: help; background: rgba(255, 255, 255, .25);
 }
 
+/* Recommended planning date + risk for the target date */
 .mc-plan { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 900px) { .mc-plan { grid-template-columns: 1fr; } }
 .mc-plan:empty { display: none; }
-.mc-plan .plan-main, .mc-plan .plan-risk {
-  padding: 14px 16px; border-radius: 8px; background: var(--track); border-left: 4px solid var(--teal);
-}
+.mc-plan .plan-main, .mc-plan .plan-risk { padding: 14px 16px; border-radius: 8px; background: var(--track); border-left: 4px solid var(--teal); }
 .mc-plan h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
 .mc-plan .plan-date { font-size: 26px; font-weight: 700; color: var(--teal); }
 .mc-plan .plan-sub { color: var(--slate); margin-bottom: 10px; }
 .mc-plan .plan-note { padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--border); }
 .mc-plan .risk-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; color: #fff; font-weight: 700; margin: 4px 0 8px; }
-.mc-plan .risk-badge.low { background: var(--teal); }
-.mc-plan .risk-badge.moderate { background: var(--amber); }
-.mc-plan .risk-badge.high { background: var(--red); }
-.mc-plan .plan-risk.low { border-left-color: var(--teal); }
-.mc-plan .plan-risk.moderate { border-left-color: var(--amber); }
-.mc-plan .plan-risk.high { border-left-color: var(--red); }
+.mc-plan .risk-badge.low { background: var(--lk-green); }
+.mc-plan .risk-badge.moderate { background: var(--lk-orange); }
+.mc-plan .risk-badge.high { background: var(--lk-red); }
+.mc-plan .plan-risk.low { border-left-color: var(--lk-green); }
+.mc-plan .plan-risk.moderate { border-left-color: var(--lk-orange); }
+.mc-plan .plan-risk.high { border-left-color: var(--lk-red); }
 .mc-plan .risk-pct { font-size: 26px; font-weight: 700; color: var(--ink); }

@@ -444,7 +444,8 @@ function referenceLine(label, value, length, color) {
  */
 function histogram(values) {
   if (!values.length) return { labels: [], counts: [] };
-  const min = Math.min(...values), max = Math.max(...values);
+  let min = Infinity, max = -Infinity; // a loop, because Math.min(...values) fails for very long lists
+  values.forEach(v => { if (v < min) min = v; if (v > max) max = v; });
   const labels = [], counts = [];
   for (let v = min; v <= max; v++) { labels.push(v); counts.push(0); }
   values.forEach(v => counts[v - min]++);

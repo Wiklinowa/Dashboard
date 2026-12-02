@@ -589,20 +589,39 @@ function renderThroughput() {
 
 /* =========================================================
    TAB: MONTE CARLO – forecasting from past weekly throughput
+   Two questions:
+     1) When will it be done?   (how many weeks to finish the backlog)
+     2) What will we get?        (how many items by the target date / in N weeks)
    ========================================================= */
-document.getElementById('mcRun').addEventListener('click', () => state.data && renderMonteCarlo());
+const mcRender = () => state.data && renderMonteCarlo();
+document.getElementById('mcRun').addEventListener('click', mcRender);
+// Input data range: which past iterations / weeks the simulation learns from.
+wireFilterBar('mc', mcRender);
+['mcRuns', 'mcHorizon', 'mcWeeks'].forEach(id => document.getElementById(id).addEventListener('change', mcRender));
 
-// Start and target dates are filled in automatically until you type your own date.
+// Start and target dates are filled in automatically until you pick your own date.
 ['mcStart', 'mcTarget'].forEach(id => {
   const input = document.getElementById(id);
   input.dataset.auto = '1';
   input.addEventListener('change', () => {
     if (input.value) delete input.dataset.auto; else input.dataset.auto = '1';
-    if (state.data) renderMonteCarlo();
+    mcRender();
   });
 });
-// Question A: "until target date" or "number of weeks" – show only the matching field.
-document.getElementById('mcHorizon').addEventListener('change', () => state.data && renderMonteCarlo());
+
+// Backlog: the slider, the number box and the big green number always show the same value.
+(function wireBacklog() {
+  const slider = document.getElementById('mcBacklogSlider');
+  const box = document.getElementById('mcBacklog');
+  const big = document.getElementById('mcBacklogValue');
+  slider.addEventListener('input', () => { box.value = slider.value; big.textContent = slider.value; });
+  slider.addEventListener('change', mcRender); // re-run when the slider is released
+  box.addEventListener('change', () => {
+    const v = clamp(box.value, 1, 5000, 20);
+    box.value = v; slider.value = Math.min(v, Number(slider.max)); big.textContent = v;
+    mcRender();
+  });
+})();
 
 /** Long date for the big tiles, e.g. "19 July 2026". */
 function formatLongDate(date) {
@@ -618,71 +637,94 @@ function toInputValue(date) {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Colour for a bar, from the chance (0–100) that this result (or better) happens.
+ * Same bands as the legend: 0–50% red, 51–70% orange, 71–84% yellow, 85%+ green.
+ */
+function likelihoodColor(pct) {
+  const css = getComputedStyle(document.documentElement);
+  const name = pct >= 85 ? '--lk-green' : pct > 70 ? '--lk-yellow' : pct > 50 ? '--lk-orange' : '--lk-red';
+  return css.getPropertyValue(name).trim();
+}
+
+/**
+ * Stability of the input data: compares the average weekly throughput of the first
+ * and the second half of the chosen weeks. A big difference (over 25%) means the team's
+ * pace changed, so the past is a weaker guide to the future.
+ */
+function stabilityOf(samples) {
+  if (samples.length < 4) return null;
+  const half = Math.floor(samples.length / 2);
+  const first = mean(samples.slice(0, half)), second = mean(samples.slice(samples.length - half));
+  const all = mean(samples);
+  return all ? round(100 * Math.abs(first - second) / all, 1) : null;
+}
+
+/** Smallest and largest value without "Math.min(...list)" (that can fail for 100,000 values). */
+function minMax(values) {
+  let min = Infinity, max = -Infinity;
+  values.forEach(v => { if (v < min) min = v; if (v > max) max = v; });
+  return [min, max];
+}
+
 function renderMonteCarlo() {
-  // Read the settings (with sensible limits).
+  // --- Settings ---
   const runs    = clamp(document.getElementById('mcRuns').value, 1000, 100000, 10000);
   const backlog = clamp(document.getElementById('mcBacklog').value, 1, 5000, 20);
   const horizon = document.getElementById('mcHorizon').value;
   document.getElementById('mcBacklogLabel').textContent = backlog;
+  document.getElementById('mcBacklogValue').textContent = backlog;
   document.getElementById('mcWeeksBox').hidden = horizon !== 'weeks';
 
-  const { weeks, items } = filtered();
-  // Only User Stories are forecast – Defects are always left out.
+  // --- Input data range (Iteration / Week filter) – User Stories only ---
+  const { weeks, items } = filterBarSelection('mc');
   const relevant = items.filter(i => i.type === 'US');
+  const samples = weeklyThroughput(weeks, relevant).map(t => t.total); // e.g. [0, 1, 0, 4, 4, 4, …]
 
   // --- Dates ---
   // Default start = the day after the last week in the data; default target = 12 weeks later.
+  const allWeeks = filtered().weeks;
+  const lastWeekEnd = allWeeks.length ? allWeeks[allWeeks.length - 1].end : null;
   const startInput = document.getElementById('mcStart');
   const targetInput = document.getElementById('mcTarget');
-  const lastWeekEnd = weeks.length ? weeks[weeks.length - 1].end : null;
   if (startInput.dataset.auto && lastWeekEnd) startInput.value = toInputValue(addDays(lastWeekEnd, 1));
-  const start = readDateInput(startInput) || new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
+  const today = new Date();
+  const start = readDateInput(startInput) || new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
   if (targetInput.dataset.auto) targetInput.value = toInputValue(addDays(start, 12 * 7 - 1));
   const target = readDateInput(targetInput);
 
   // A forecast of n weeks ends on the last day of week n (start + 7n − 1 days).
   const finishDate = n => addDays(start, n * 7 - 1);
-  // Number of full weeks between the start date and the target date (inclusive).
+  // Number of full weeks between the start date and the target date (both included).
   const weeksToTarget = target ? Math.floor((Math.round((target - start) / DAY_MS) + 1) / 7) : 0;
-  const weeksA = horizon === 'weeks' ? clamp(document.getElementById('mcWeeks').value, 1, 104, 4) : weeksToTarget;
-  document.getElementById('mcHorizonLabel').textContent = horizon === 'weeks'
-    ? `in the next ${weeksA} weeks`
-    : `by ${target ? formatDate(target) : 'the target date'}`;
+  const weeksA = horizon === 'weeks' ? clamp(document.getElementById('mcWeeks').value, 1, 104, 6) : weeksToTarget;
+  const horizonText = horizon === 'weeks' ? `in the next ${weeksA} weeks` : `by ${target ? formatDate(target) : 'the target date'}`;
+  document.getElementById('mcHorizonLabel').textContent = horizonText;
 
-  // Show a clear message instead of a forecast when something is missing.
+  // --- Something missing? Show a clear message instead of a forecast ---
+  const problem = !samples.length
+    ? 'No weeks selected in the input data range.'
+    : sum(samples) === 0
+      ? 'Not enough data – no User Stories were finished in the selected weeks.'
+      : !target || weeksToTarget < 1
+        ? 'The target date must be at least one full week (7 days) after the start date.'
+        : '';
   const errorBox = document.getElementById('mcError');
-  const samples = weeklyThroughput(weeks, relevant).map(t => t.total);
-  const problem = !samples.length || sum(samples) === 0
-    ? 'Not enough data – no User Stories were finished in the selected weeks.'
-    : !target || weeksToTarget < 1
-      ? 'The target date must be at least one full week (7 days) after the start date.'
-      : '';
   errorBox.textContent = problem;
   errorBox.hidden = !problem;
   if (problem) {
-    document.getElementById('mcTiles').replaceChildren();
-    document.getElementById('mcPlan').replaceChildren();
+    ['mcTiles', 'mcItemTiles', 'mcPlan'].forEach(id => document.getElementById(id).replaceChildren());
     renderSummary('mcHowManyChartSummary', []);
     ['mcHowManyChart', 'mcWhenChart'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
     return;
   }
 
-  // The "samples" are the real weekly throughput values, e.g. [0, 1, 0, 4, 4, 4, …]
   const pick = () => samples[Math.floor(Math.random() * samples.length)];
+  const stability = stabilityOf(samples);
+  const stabilityText = stability === null ? 'Stability: not enough weeks'
+    : `Stability = ${stability}% (keep below 25%)`;
 
-  // --- Question A: how many items in the chosen number of weeks? ---
-  // Each simulation: pick N random past weeks and add up their throughput.
-  const howMany = [];
-  for (let r = 0; r < runs; r++) {
-    let total = 0;
-    for (let w = 0; w < weeksA; w++) total += pick();
-    howMany.push(total);
-  }
-  // "85% confidence" means 85% of simulations reached AT LEAST this many items,
-  // so we read the 15th percentile (and 5th for 95%, 50th for 50%).
-  const a50 = percentile(howMany, 50), a85 = percentile(howMany, 15), a95 = percentile(howMany, 5);
-
-  // --- Question B: how many weeks to finish the backlog? ---
+  // ================= 1) WHEN WILL IT BE DONE? =================
   // Each simulation: keep picking random past weeks until the backlog is done.
   const MAX_WEEKS = 520; // safety stop (10 years)
   const howLong = [];
@@ -691,11 +733,9 @@ function renderMonteCarlo() {
     while (done < backlog && w < MAX_WEEKS) { done += pick(); w++; }
     howLong.push(w);
   }
-  // For "when", 85% confidence = 85th percentile (85% of simulations finished by then).
+  // 85% confidence = 85th percentile (85% of simulations finished by then).
   const b50 = percentile(howLong, 50), b85 = percentile(howLong, 85), b95 = percentile(howLong, 95);
 
-  // --- Four big tiles ---
-  const horizonText = horizon === 'weeks' ? `in ${weeksA} weeks` : `by ${formatDate(target)}`;
   const tile = (cls, label, value, hint, help) => {
     const box = el('div', 'mc-tile ' + cls);
     const q = el('span', 'help', '?');
@@ -703,76 +743,42 @@ function renderMonteCarlo() {
     box.append(q, el('div', 'label', label), el('div', 'value', value), el('div', 'hint', hint));
     return box;
   };
-  const weeksFromStart = n => `${n} week${n === 1 ? '' : 's'} from start`;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   document.getElementById('mcTiles').replaceChildren(
-    tile('p50', 'P50 finish', formatLongDate(finishDate(b50)), weeksFromStart(b50),
+    tile('p50', 'P50 finish', formatLongDate(finishDate(b50)), plural(b50, 'week') + ' from start',
       `Half of the simulations finished all ${backlog} items by this date – a 50/50 chance. Good as an internal team target.`),
-    tile('p85', 'P85 finish', formatLongDate(finishDate(b85)), weeksFromStart(b85),
+    tile('p85', 'P85 finish', formatLongDate(finishDate(b85)), plural(b85, 'week') + ' from start',
       `85% of the simulations finished all ${backlog} items by this date. Recommended date for planning.`),
-    tile('p95', 'P95 finish', formatLongDate(finishDate(b95)), weeksFromStart(b95),
-      `95% of the simulations finished all ${backlog} items by this date. Use it for contractual or critical commitments.`),
-    tile('items', `Items ${horizonText} (85%)`, '≥ ' + a85,
-      `50%: ≥ ${a50} · 95%: ≥ ${a95} · ${Math.min(100, round(100 * a85 / backlog, 0))}% of scope`,
-      `85% of the simulations finished at least ${a85} items ${horizonText} (${weeksA} full week${weeksA === 1 ? '' : 's'}). ` +
-      `"% of scope" compares this with the ${backlog} items remaining.`)
+    tile('p95', 'P95 finish', formatLongDate(finishDate(b95)), plural(b95, 'week') + ' from start',
+      `95% of the simulations finished all ${backlog} items by this date. Use it for contractual or critical commitments.`)
   );
 
-  // --- Chart A ---
-  const histA = histogram(howMany);
-  drawChart('mcHowManyChart', {
-    type: 'bar',
-    data: {
-      labels: histA.labels,
-      datasets: [{ label: 'Simulations', data: histA.counts, backgroundColor: COLORS.blue }]
-    },
-    options: {
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { title: { display: true, text: `Items finished ${horizonText}` + (horizon === 'weeks' ? '' : ` (${weeksA} weeks)`) } },
-        y: { title: { display: true, text: 'Number of simulations' } }
-      }
-    }
-  });
-
-  // Executive summary under chart A
-  const avgTp = mean(samples);
-  const zeroWeeks = samples.filter(v => v === 0).length;
-  const histMode = histA.counts.indexOf(Math.max(...histA.counts));
-  const spreadA = a50 - a95;
-  renderSummary('mcHowManyChartSummary', [
-    `${horizonText[0].toUpperCase() + horizonText.slice(1)} (${horizon === 'weeks' ? 'counting' : weeksA + ' full weeks'} from ${formatDate(start)}) the team will most likely finish about ${a50} items (50% chance of ${a50} or more).`,
-    `For a commitment, use ${a85} items – 85% of the ${runs.toLocaleString('en-GB')} simulations reached at least that many. ` +
-      `${a95} items is the "safe" number (95%).`,
-    `The most frequent result was ${histA.labels[histMode]} items (${round(100 * histA.counts[histMode] / runs)}% of simulations); ` +
-      `results range from ${Math.min(...howMany)} to ${Math.max(...howMany)} items.`,
-    `Based on ${samples.length} past weeks of User Stories only, Defects left out (average ${round(avgTp)} per week` +
-      (zeroWeeks ? `, ${zeroWeeks} week${zeroWeeks === 1 ? '' : 's'} with nothing finished` : '') + '). ' +
-      (spreadA <= Math.max(2, 0.25 * a50)
-        ? 'The gap between the likely and the safe number is small, so the forecast is fairly reliable.'
-        : `The gap between the likely (${a50}) and the safe (${a95}) number is wide – weekly throughput varies a lot, so plan with the 85% value.`)
-  ]);
-
-  // --- Chart B ---
+  // Chart: bar colour = chance of being finished by that week (cumulative, from the left).
   const histB = histogram(howLong);
+  let soFar = 0;
+  const doneByPct = histB.counts.map(c => { soFar += c; return 100 * soFar / runs; });
   drawChart('mcWhenChart', {
     type: 'bar',
     data: {
       labels: histB.labels,
-      datasets: [{ label: 'Simulations', data: histB.counts, backgroundColor: COLORS.teal }]
+      datasets: [{ label: 'Simulations', data: histB.counts, backgroundColor: doneByPct.map(likelihoodColor), categoryPercentage: 0.95, barPercentage: 0.95 }]
     },
     options: {
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { afterTitle: ctx => 'Finish by ' + formatDate(finishDate(Number(histB.labels[ctx[0].dataIndex]))) } }
+        tooltip: { callbacks: {
+          title: ctx => `${plural(Number(ctx[0].label), 'week')} – finish by ${formatDate(finishDate(Number(ctx[0].label)))}`,
+          label: ctx => `${ctx.raw.toLocaleString('en-GB')} simulations · ${round(doneByPct[ctx.dataIndex], 0)}% likely to be done by then`
+        } }
       },
       scales: {
-        x: { title: { display: true, text: `Weeks needed (counting from ${formatDate(start)})` } },
+        x: { title: { display: true, text: `Weeks to complete ${backlog} work items (from ${formatDate(start)}) | ${stabilityText}` } },
         y: { title: { display: true, text: 'Number of simulations' } }
       }
     }
   });
 
-  // --- Recommended planning date + risk for the target date (under chart B) ---
+  // Recommended planning date + risk for the target date
   const onTime = round(100 * howLong.filter(w => w <= weeksToTarget).length / runs, 0);
   const risk = onTime >= 85 ? 'low' : onTime >= 50 ? 'moderate' : 'high';
   const riskText = {
@@ -780,12 +786,11 @@ function renderMonteCarlo() {
     moderate: 'Moderate risk – keep a buffer or reduce scope, and watch the forecast every iteration.',
     high: 'High risk – the target date is unlikely. Move the date or cut scope.'
   }[risk];
-
   const main = el('div', 'plan-main');
   main.append(
     el('h3', '', 'Recommended planning date'),
     el('div', 'plan-date', formatLongDate(finishDate(b85))),
-    el('div', 'plan-sub', `P85 · ${b85} week${b85 === 1 ? '' : 's'} from ${formatDate(start)} · ${backlog} items`),
+    el('div', 'plan-sub', `P85 · ${plural(b85, 'week')} from ${formatDate(start)} · ${backlog} items`),
     el('div', 'plan-note', `🎯 Team internal target: ${formatDate(finishDate(b50))} (P50) – do not communicate it as a commitment.`),
     el('div', 'plan-note', `📄 Contractual or critical commitment: ${formatDate(finishDate(b95))} (P95).`),
     el('div', 'plan-note', '🔄 Update the forecast after every iteration – it is a rolling forecast.')
@@ -794,12 +799,77 @@ function renderMonteCarlo() {
   riskBox.append(
     el('h3', '', `Risk for target date ${formatDate(target)}`),
     el('div', 'risk-pct', onTime + '%'),
-    el('div', 'plan-sub', `of simulations finished all ${backlog} items within ${weeksToTarget} week${weeksToTarget === 1 ? '' : 's'}`),
+    el('div', 'plan-sub', `of simulations finished all ${backlog} items within ${plural(weeksToTarget, 'week')}`),
     el('span', 'risk-badge ' + risk, risk[0].toUpperCase() + risk.slice(1) + ' risk'),
     el('div', '', riskText),
     el('div', 'plan-note', '≥ 85%: low risk · 50–85%: moderate risk · < 50%: high risk')
   );
   document.getElementById('mcPlan').replaceChildren(main, riskBox);
+
+  // ================= 2) WHAT WILL WE GET? =================
+  // Each simulation: pick N random past weeks and add up their throughput.
+  const howMany = [];
+  for (let r = 0; r < runs; r++) {
+    let total = 0;
+    for (let w = 0; w < weeksA; w++) total += pick();
+    howMany.push(total);
+  }
+  // "85% likely" = 85% of simulations reached AT LEAST this many items -> 15th percentile.
+  const a50 = percentile(howMany, 50), a85 = percentile(howMany, 15), a95 = percentile(howMany, 5);
+  const scope = n => `${Math.min(100, round(100 * n / backlog, 0))}% of backlog`;
+  document.getElementById('mcItemTiles').replaceChildren(
+    tile('p50', '50% likely', '≥ ' + a50 + ' items', scope(a50),
+      `Half of the simulations finished at least ${a50} items ${horizonText}.`),
+    tile('p85', '85% likely', '≥ ' + a85 + ' items', scope(a85) + ' – recommended',
+      `85% of the simulations finished at least ${a85} items ${horizonText}. Recommended number for planning.`),
+    tile('p95', '95% likely', '≥ ' + a95 + ' items', scope(a95),
+      `95% of the simulations finished at least ${a95} items ${horizonText}. The "safe" number.`)
+  );
+
+  // Chart: bar colour = chance of getting AT LEAST this many items (cumulative, from the right).
+  const histA = histogram(howMany);
+  let fromRight = 0;
+  const atLeastPct = new Array(histA.counts.length);
+  for (let i = histA.counts.length - 1; i >= 0; i--) { fromRight += histA.counts[i]; atLeastPct[i] = 100 * fromRight / runs; }
+  drawChart('mcHowManyChart', {
+    type: 'bar',
+    data: {
+      labels: histA.labels,
+      datasets: [{ label: 'Simulations', data: histA.counts, backgroundColor: atLeastPct.map(likelihoodColor), categoryPercentage: 0.95, barPercentage: 0.95 }]
+    },
+    options: {
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: {
+          title: ctx => `${ctx[0].label} items`,
+          label: ctx => `${ctx.raw.toLocaleString('en-GB')} simulations · ${round(atLeastPct[ctx.dataIndex], 0)}% likely to get at least this many`
+        } }
+      },
+      scales: {
+        x: { title: { display: true, text: `Work items completed in ${plural(weeksA, 'week')} | ${stabilityText}` } },
+        y: { title: { display: true, text: 'Number of simulations' } }
+      }
+    }
+  });
+
+  // Executive summary under chart 2
+  const avgTp = mean(samples);
+  const zeroWeeks = samples.filter(v => v === 0).length;
+  const [minA, maxA] = minMax(howMany);
+  const histMode = histA.counts.indexOf(Math.max(...histA.counts));
+  renderSummary('mcHowManyChartSummary', [
+    `${horizonText[0].toUpperCase() + horizonText.slice(1)} (${plural(weeksA, 'full week')} from ${formatDate(start)}) the team will most likely finish about ${a50} items (50% chance of ${a50} or more).`,
+    `For a commitment, use ${a85} items – 85% of the ${runs.toLocaleString('en-GB')} simulations reached at least that many. ` +
+      `${a95} items is the "safe" number (95%).`,
+    `The most frequent result was ${histA.labels[histMode]} items (${round(100 * histA.counts[histMode] / runs)}% of simulations); ` +
+      `results range from ${minA} to ${maxA} items.`,
+    `Based on ${plural(samples.length, 'past week')} of User Stories only, Defects left out (average ${round(avgTp)} per week` +
+      (zeroWeeks ? `, ${plural(zeroWeeks, 'week')} with nothing finished` : '') + ').',
+    stability === null ? '' : stability <= 25
+      ? `Stability is ${stability}% (below 25%): the pace in the first and second half of the input weeks is similar, so the forecast is trustworthy.`
+      : `Stability is ${stability}% (above 25%): the team's pace changed between the first and second half of the input weeks. ` +
+        'Consider choosing only the recent iterations in the input data range.'
+  ].filter(Boolean));
 }
 
 /* ---------- SLE hit rate (Cycle Time tab) ----------

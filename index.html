@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261202a">
+  <link rel="stylesheet" href="css/style.css?v=20261202b">
 </head>
 <body>
 
@@ -153,48 +153,103 @@
           Monte Carlo replays your real weekly throughput thousands of times in random order
           to show the range of likely outcomes. Only User Stories are counted – Defects are left out.
         </p>
-        <div class="form-row">
-          <label>Number of simulations
-            <input type="number" id="mcRuns" value="10000" min="1000" max="100000" step="1000">
-          </label>
-          <label>Start date
-            <!-- Filled automatically with the day after the last week in the data; you can change it. -->
+        <!-- 1) Input data range: which past weeks the simulation learns from -->
+        <div class="mc-group">
+          <div class="mc-group-title">Input data range</div>
+          <div class="filter-bar mc-range">
+            <div class="filter-field">Iteration
+              <details class="multi" id="mcIteration"><summary></summary><div class="multi-panel"></div></details>
+            </div>
+            <div class="filter-field">Week
+              <details class="multi" id="mcWeek"><summary></summary><div class="multi-panel"></div></details>
+            </div>
+            <button class="btn btn-light" id="mcReset">Use all weeks</button>
+            <span class="filter-period" id="mcPeriod"></span>
+          </div>
+        </div>
+        <!-- 2) Dates, backlog size and number of simulations -->
+        <div class="mc-group mc-inputs">
+          <label class="mc-field"><span>Start date <span class="help-dot" title="The day the forecast starts counting from. Filled in automatically with the day after the last week in the data – you can change it.">?</span></span>
             <input type="date" id="mcStart">
           </label>
-          <label>Items remaining (backlog)
-            <input type="number" id="mcBacklog" value="20" min="1" max="5000">
-          </label>
-          <label>Question A – forecast horizon
-            <select id="mcHorizon">
-              <option value="target">Until target date</option>
-              <option value="weeks">Number of weeks</option>
-            </select>
-          </label>
-          <label id="mcWeeksBox">Weeks ahead
-            <input type="number" id="mcWeeks" value="4" min="1" max="104">
-          </label>
-          <label id="mcTargetBox">Target date (for risk assessment)
+          <label class="mc-field"><span>Target date <span class="help-dot" title="The date you want to check. Used for the risk assessment and for &quot;What will we get?&quot;.">?</span></span>
             <input type="date" id="mcTarget">
+          </label>
+          <div class="mc-field mc-backlog">
+            <span>Backlog items <span class="help-dot" title="How many User Stories are still left to do.">?</span></span>
+            <div class="mc-big" id="mcBacklogValue">20</div>
+            <div class="mc-slider-row">
+              <input type="range" id="mcBacklogSlider" min="1" max="200" value="20">
+              <input type="number" id="mcBacklog" value="20" min="1" max="5000">
+            </div>
+          </div>
+          <label class="mc-field"><span>Number of simulations <span class="help-dot" title="How many times the future is simulated. 10,000 is the common standard; more runs give smoother charts but take longer.">?</span></span>
+            <select id="mcRuns">
+              <option value="1000">1,000</option>
+              <option value="5000">5,000</option>
+              <option value="10000" selected>10,000</option>
+              <option value="50000">50,000</option>
+              <option value="100000">100,000</option>
+            </select>
           </label>
           <button class="btn" id="mcRun">Run simulation</button>
         </div>
         <p class="dq" id="mcError" hidden></p>
       </div>
-      <!-- Four big tiles: finish dates (P50 / P85 / P95) and items by the target date -->
-      <div class="mc-tiles" id="mcTiles"></div>
-      <div class="grid-2">
-        <div class="card">
-          <h2>A. How many items <span id="mcHorizonLabel">by the target date</span>?</h2>
-          <div class="chart-box"><canvas id="mcHowManyChart"></canvas></div>
-          <!-- Executive summary: short analysis written by renderMonteCarlo -->
-          <div class="exec-summary" id="mcHowManyChartSummary"></div>
+
+      <!-- ===== Section 1: WHEN will it be done? ===== -->
+      <div class="card mc-section">
+        <div class="mc-head">
+          <div>
+            <h2 class="mc-title">When will it be done?</h2>
+            <p class="muted small">Based on the number of items remaining (<span id="mcBacklogLabel">20</span>), when are we likely to be finished?
+              Goal: forecast your delivery date to a percentage confidence.</p>
+          </div>
         </div>
-        <div class="card">
-          <h2>B. When will <span id="mcBacklogLabel">20</span> items be done?</h2>
-          <div class="chart-box"><canvas id="mcWhenChart"></canvas></div>
-          <!-- Recommended planning date: written by renderMonteCarlo -->
-          <div class="mc-plan" id="mcPlan"></div>
+        <div class="mc-tiles three" id="mcTiles"></div>
+        <div class="mc-legend">
+          <strong>Percentage likelihood</strong>
+          <span><i class="lk-red"></i>0–50%</span>
+          <span><i class="lk-orange"></i>51–70%</span>
+          <span><i class="lk-yellow"></i>71–84%</span>
+          <span><i class="lk-green"></i>85%+</span>
         </div>
+        <div class="chart-box tall"><canvas id="mcWhenChart"></canvas></div>
+        <!-- Recommended planning date and target-date risk: written by renderMonteCarlo -->
+        <div class="mc-plan" id="mcPlan"></div>
+      </div>
+
+      <!-- ===== Section 2: HOW MANY items will we get? ===== -->
+      <div class="card mc-section">
+        <div class="mc-head">
+          <div>
+            <h2 class="mc-title">What will we get?</h2>
+            <p class="muted small">How many items are we likely to deliver <span id="mcHorizonLabel">by the target date</span>?
+              Goal: forecast the number of items to a percentage confidence.</p>
+          </div>
+          <div class="mc-head-controls">
+            <label>Forecast period
+              <select id="mcHorizon">
+                <option value="target">Until target date</option>
+                <option value="weeks">Number of weeks</option>
+              </select>
+            </label>
+            <label id="mcWeeksBox" hidden>Weeks
+              <input type="number" id="mcWeeks" value="6" min="1" max="104">
+            </label>
+          </div>
+        </div>
+        <div class="mc-tiles three" id="mcItemTiles"></div>
+        <div class="mc-legend">
+          <strong>Percentage likelihood</strong>
+          <span><i class="lk-red"></i>0–50%</span>
+          <span><i class="lk-orange"></i>51–70%</span>
+          <span><i class="lk-yellow"></i>71–84%</span>
+          <span><i class="lk-green"></i>85%+</span>
+        </div>
+        <div class="chart-box tall"><canvas id="mcHowManyChart"></canvas></div>
+        <!-- Executive summary: short analysis written by renderMonteCarlo -->
+        <div class="exec-summary" id="mcHowManyChartSummary"></div>
       </div>
     </section>
 
@@ -537,10 +592,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261202a"></script>
-  <script src="js/data.js?v=20261202a"></script>
-  <script src="js/app.js?v=20261202a"></script>
-  <script src="js/pbc.js?v=20261202a"></script>
-  <script src="js/items.js?v=20261202a"></script>
+  <script src="js/utils.js?v=20261202b"></script>
+  <script src="js/data.js?v=20261202b"></script>
+  <script src="js/app.js?v=20261202b"></script>
+  <script src="js/pbc.js?v=20261202b"></script>
+  <script src="js/items.js?v=20261202b"></script>
 </body>
 </html>
