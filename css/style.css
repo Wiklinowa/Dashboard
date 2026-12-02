@@ -137,22 +137,37 @@ main { padding: 20px 28px; max-width: 1500px; margin: 0 auto; }
 /* ---------- KPI tiles ---------- */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 18px; }
 .kpis:empty { display: none; }
-.kpi {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--blue);
-  border-radius: var(--radius);
+/* Gradient tiles – one style for the whole dashboard (also used by Monte Carlo .mc-tile).
+   Colour = meaning: blue = neutral, green (teal) = good, orange (amber) = warning, red = bad. */
+.kpi, .mc-tile {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #2C7DA0 0%, #1F5F80 100%);
   box-shadow: var(--shadow);
-  padding: 12px 14px;
 }
-.kpi .label { font-size: 12px; color: var(--slate); text-transform: uppercase; letter-spacing: .03em; }
-.kpi .value { font-size: 24px; font-weight: 700; color: var(--ink); margin-top: 4px; }
-.kpi .hint  { font-size: 12px; color: var(--slate); margin-top: 2px; }
-.kpi.teal  { border-left-color: var(--teal); }
-.kpi.amber { border-left-color: var(--amber); }
-.kpi.red   { border-left-color: var(--red); }
+.kpi::after, .mc-tile::after {   /* soft decorative circle in the corner */
+  content: ""; position: absolute; right: -30px; top: -30px;
+  width: 100px; height: 100px; border-radius: 50%;
+  background: rgba(255, 255, 255, .10); pointer-events: none;
+}
+.kpi.teal,  .mc-tile.p50 { background: linear-gradient(135deg, #34A853 0%, #1E8449 100%); }
+.mc-tile.p85             { background: linear-gradient(135deg, #2E9E6B 0%, #1E6F5C 100%); }
+.mc-tile.p95             { background: linear-gradient(135deg, #2C7DA0 0%, #1F5F80 100%); }
+.kpi.amber { background: linear-gradient(135deg, #F28C28 0%, #C9661A 100%); }
+.kpi.yellow { background: linear-gradient(135deg, #E3C53E 0%, #B8981C 100%); }
+.kpi.red   { background: linear-gradient(135deg, #E0395A 0%, #B5203F 100%); }
+.kpi .label, .mc-tile .label { position: relative; font-size: 12px; font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .03em; padding-right: 22px; }
+.kpi .value, .mc-tile .value { position: relative; font-size: 24px; font-weight: 700; margin: 6px 0 2px; }
+.kpi .hint,  .mc-tile .hint  { position: relative; font-size: 12px; opacity: .9; }
+.kpi .help, .mc-tile .help {
+  position: absolute; right: 12px; top: 12px; z-index: 1;
+  width: 20px; height: 20px; line-height: 20px; border-radius: 50%; text-align: center;
+  font-size: 12px; font-weight: 700; cursor: help; background: rgba(255, 255, 255, .25);
+}
 .kpis.compact { margin-bottom: 12px; }
-.kpis.compact .kpi { box-shadow: none; }
 .kpis.compact .value { font-size: 20px; }
 
 /* ---------- Forms ---------- */
@@ -278,6 +293,7 @@ td.num, th.num { text-align: right; }
 .section-title { margin: 6px 0 12px; font-size: 16px; color: var(--ink); }
 .txt-red { color: var(--red); }
 .txt-amber { color: #C46A10; }
+.txt-green { color: var(--lk-big); }
 
 .signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 18px; }
 .signal { margin-bottom: 0; border-top: 4px solid var(--teal); }
@@ -379,10 +395,9 @@ td.num, th.num { text-align: right; }
 .sum-kpis { grid-template-columns: repeat(6, 1fr); margin: 10px 0; }
 @media (max-width: 1100px) { .sum-kpis { grid-template-columns: repeat(3, 1fr); } }
 .sum-kpis .value { font-size: 28px; }
-.delta { font-size: 13px; font-weight: 600; margin-top: 4px; }
-.delta.good { color: var(--teal); }
-.delta.bad { color: var(--red); }
-.delta.same { color: var(--slate); font-weight: 400; }
+/* Change vs the previous iteration – white text; the tile colour already shows good (green) / bad (red). */
+.delta { position: relative; font-size: 13px; font-weight: 600; margin-top: 4px; color: #fff; }
+.delta.same { font-weight: 400; opacity: .85; }
 
 /* ---------- Light / dark view button ---------- */
 .theme-toggle {
@@ -429,28 +444,9 @@ td.num, th.num { text-align: right; }
 .lk-yellow { background: var(--lk-yellow); }
 .lk-green { background: var(--lk-green); }
 
-/* Big gradient tiles */
+/* Big gradient tiles (style shared with .kpi, see above) */
 .mc-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 8px; }
 @media (max-width: 1000px) { .mc-tiles { grid-template-columns: 1fr; } }
-.mc-tile {
-  position: relative; overflow: hidden;
-  padding: 18px 20px; border-radius: 12px; color: #fff; box-shadow: var(--shadow);
-}
-.mc-tile::after {   /* soft decorative circle in the corner */
-  content: ""; position: absolute; right: -30px; top: -30px;
-  width: 110px; height: 110px; border-radius: 50%; background: rgba(255, 255, 255, .10);
-}
-.mc-tile.p50 { background: linear-gradient(135deg, #34A853 0%, #1E8449 100%); }
-.mc-tile.p85 { background: linear-gradient(135deg, #2E9E6B 0%, #1E6F5C 100%); }
-.mc-tile.p95 { background: linear-gradient(135deg, #2C7DA0 0%, #1F5F80 100%); }
-.mc-tile .label { font-size: 13px; font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .03em; }
-.mc-tile .value { font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
-.mc-tile .hint { font-size: 13px; opacity: .9; }
-.mc-tile .help {
-  position: absolute; right: 12px; top: 12px; z-index: 1;
-  width: 20px; height: 20px; line-height: 20px; border-radius: 50%; text-align: center;
-  font-size: 12px; font-weight: 700; cursor: help; background: rgba(255, 255, 255, .25);
-}
 
 /* Recommended planning date + risk for the target date */
 .mc-plan { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

@@ -121,13 +121,16 @@ function el(tag, className, text) {
 
 /**
  * Fill a container with KPI tiles.
- * tiles = [{ label, value, hint, color }]  (color: '', 'teal', 'amber', 'red')
+ * tiles = [{ label, value, hint, color, help }]
+ *   color: '' (blue, neutral), 'teal' (green, good), 'amber' (orange, warning), 'yellow', 'red' (bad)
+ *   help:  optional text shown when hovering the "?" in the corner
  */
 function renderKpis(containerId, tiles) {
   const box = document.getElementById(containerId);
   box.replaceChildren();
   tiles.forEach(t => {
     const tile = el('div', 'kpi ' + (t.color || ''));
+    if (t.help) { const q = el('span', 'help', '?'); q.title = t.help; tile.append(q); }
     tile.append(el('div', 'label', t.label), el('div', 'value', t.value));
     if (t.hint) tile.append(el('div', 'hint', t.hint));
     box.append(tile);

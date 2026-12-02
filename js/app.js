@@ -167,7 +167,7 @@ function renderData() {
     { label: 'User Stories', value: items.filter(i => i.type === 'US').length },
     { label: 'Defects',      value: items.filter(i => i.type === 'Defect').length, color: 'red' },
     { label: 'Weeks',        value: weeks.length, hint: `${iterationsOf(weeks).length} iterations · ${wavesOf(weeks).length} waves` },
-    { label: 'Period',       value: first ? formatShortDate(first) + ' – ' + formatShortDate(last) : '–', color: 'teal', hint: 'first to last close date' }
+    { label: 'Period',       value: first ? formatShortDate(first) + ' – ' + formatShortDate(last) : '–', hint: 'first to last close date' }
   ]);
 
   document.getElementById('dataTableCard').hidden = false;
@@ -1305,7 +1305,7 @@ function renderPbi() {
 
   renderKpis('pbiKpis', [
     { label: 'PBIs delivered',      value: pbis.length },
-    { label: 'Story points',        value: sum(points), color: 'teal' },
+    { label: 'Story points',        value: sum(points) },
     { label: 'Avg size',            value: round(mean(pbis.filter(i => i.effort !== null).map(i => i.effort))) + ' SP' },
     { label: 'Avg velocity',        value: round(mean(spPerIter)) + ' SP', hint: 'per iteration' },
     { label: 'Median cycle time',   value: median(pbis.map(i => i.ct).filter(v => v !== null)) + ' d', color: 'amber' }
@@ -1384,7 +1384,7 @@ function renderBugs() {
     { label: 'Defect share',       value: (items.length ? Math.round(bugs.length / items.length * 100) : 0) + '%', hint: 'of all finished items' },
     { label: 'Median defect CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', color: 'amber', hint: 'User Stories: ' + median(usCt) + ' d' },
     { label: '85th % defect CT',   value: (bugCt.length ? percentile(bugCt, 85) : '–') + ' d' },
-    { label: 'Weeks with defects', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length, color: 'teal' }
+    { label: 'Weeks with defects', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length }
   ]);
 
   const tp = weeklyThroughput(weeks, items);
