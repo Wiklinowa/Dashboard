@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261201b">
+  <link rel="stylesheet" href="css/style.css?v=20261202a">
 </head>
 <body>
 
@@ -157,29 +157,43 @@
           <label>Number of simulations
             <input type="number" id="mcRuns" value="10000" min="1000" max="100000" step="1000">
           </label>
-          <label>Question A – weeks ahead
+          <label>Start date
+            <!-- Filled automatically with the day after the last week in the data; you can change it. -->
+            <input type="date" id="mcStart">
+          </label>
+          <label>Items remaining (backlog)
+            <input type="number" id="mcBacklog" value="20" min="1" max="5000">
+          </label>
+          <label>Question A – forecast horizon
+            <select id="mcHorizon">
+              <option value="target">Until target date</option>
+              <option value="weeks">Number of weeks</option>
+            </select>
+          </label>
+          <label id="mcWeeksBox">Weeks ahead
             <input type="number" id="mcWeeks" value="4" min="1" max="104">
           </label>
-          <label>Question B – items remaining
-            <input type="number" id="mcBacklog" value="20" min="1" max="5000">
+          <label id="mcTargetBox">Target date (for risk assessment)
+            <input type="date" id="mcTarget">
           </label>
           <button class="btn" id="mcRun">Run simulation</button>
         </div>
+        <p class="dq" id="mcError" hidden></p>
       </div>
+      <!-- Four big tiles: finish dates (P50 / P85 / P95) and items by the target date -->
+      <div class="mc-tiles" id="mcTiles"></div>
       <div class="grid-2">
         <div class="card">
-          <h2>A. How many items in the next <span id="mcWeeksLabel">4</span> weeks?</h2>
-          <div class="kpis compact" id="mcHowManyKpis"></div>
+          <h2>A. How many items <span id="mcHorizonLabel">by the target date</span>?</h2>
           <div class="chart-box"><canvas id="mcHowManyChart"></canvas></div>
           <!-- Executive summary: short analysis written by renderMonteCarlo -->
           <div class="exec-summary" id="mcHowManyChartSummary"></div>
         </div>
         <div class="card">
           <h2>B. When will <span id="mcBacklogLabel">20</span> items be done?</h2>
-          <div class="kpis compact" id="mcWhenKpis"></div>
           <div class="chart-box"><canvas id="mcWhenChart"></canvas></div>
-          <!-- Executive summary: short analysis written by renderMonteCarlo -->
-          <div class="exec-summary" id="mcWhenChartSummary"></div>
+          <!-- Recommended planning date: written by renderMonteCarlo -->
+          <div class="mc-plan" id="mcPlan"></div>
         </div>
       </div>
     </section>
@@ -523,10 +537,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261201b"></script>
-  <script src="js/data.js?v=20261201b"></script>
-  <script src="js/app.js?v=20261201b"></script>
-  <script src="js/pbc.js?v=20261201b"></script>
-  <script src="js/items.js?v=20261201b"></script>
+  <script src="js/utils.js?v=20261202a"></script>
+  <script src="js/data.js?v=20261202a"></script>
+  <script src="js/app.js?v=20261202a"></script>
+  <script src="js/pbc.js?v=20261202a"></script>
+  <script src="js/items.js?v=20261202a"></script>
 </body>
 </html>

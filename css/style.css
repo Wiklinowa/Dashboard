@@ -17,7 +17,7 @@
   --header: #1F3A5F;  /* top bar background */
   --ink:    #1F3A5F;  /* headings and big numbers */
   --text:   #1E2A38;  /* normal text */
-  --strong: var(--strong);  /* near-black: outlines of exceptional items */
+  --strong: #111111;  /* near-black: outlines of exceptional items */
   --soft:   #EEF2F7;  /* light buttons, table headers */
   --track:  #F4F6F9;  /* timeline lanes, summary boxes */
   --hover:  #F0F6FC;  /* row hover */
@@ -154,7 +154,7 @@ main { padding: 20px 28px; max-width: 1500px; margin: 0 auto; }
 .kpis.compact .value { font-size: 20px; }
 
 /* ---------- Forms ---------- */
-select, input[type="number"], input[type="search"] {
+select, input[type="number"], input[type="search"], input[type="date"] {
   padding: 7px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -388,3 +388,59 @@ td.num, th.num { text-align: right; }
   background: transparent; color: #fff; font: inherit; font-size: 12px; cursor: pointer;
 }
 .theme-toggle:hover { background: rgba(255, 255, 255, .12); }
+
+/* ---------- Monte Carlo: big date tiles and recommended planning date ---------- */
+.form-row label[hidden] { display: none; }
+.mc-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+@media (max-width: 1000px) { .mc-tiles { grid-template-columns: repeat(2, 1fr); } }
+.mc-tile {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #2A9D8F 0%, #1E7A6F 100%);
+  box-shadow: var(--shadow);
+}
+/* Soft decorative circle in the corner */
+.mc-tile::after {
+  content: "";
+  position: absolute;
+  right: -30px; top: -30px;
+  width: 110px; height: 110px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .10);
+}
+.mc-tile.p50 { background: linear-gradient(135deg, #3BAF8F 0%, #2A8C73 100%); }
+.mc-tile.p85 { background: linear-gradient(135deg, #2A9D8F 0%, #1E6F7A 100%); }
+.mc-tile.p95 { background: linear-gradient(135deg, #2C7DA0 0%, #1F5F80 100%); }
+.mc-tile.items { background: linear-gradient(135deg, #1F3A5F 0%, #2E6DA4 100%); }
+.mc-tile .label { font-size: 13px; font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .03em; }
+.mc-tile .value { font-size: 24px; font-weight: 700; margin: 8px 0 4px; }
+.mc-tile .hint { font-size: 13px; opacity: .9; }
+.mc-tile .help {
+  position: absolute; right: 12px; top: 12px; z-index: 1;
+  width: 20px; height: 20px; line-height: 20px;
+  border-radius: 50%; text-align: center;
+  font-size: 12px; font-weight: 700; cursor: help;
+  background: rgba(255, 255, 255, .25);
+}
+
+.mc-plan { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .mc-plan { grid-template-columns: 1fr; } }
+.mc-plan:empty { display: none; }
+.mc-plan .plan-main, .mc-plan .plan-risk {
+  padding: 14px 16px; border-radius: 8px; background: var(--track); border-left: 4px solid var(--teal);
+}
+.mc-plan h3 { margin: 0 0 6px; font-size: 14px; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; }
+.mc-plan .plan-date { font-size: 26px; font-weight: 700; color: var(--teal); }
+.mc-plan .plan-sub { color: var(--slate); margin-bottom: 10px; }
+.mc-plan .plan-note { padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--border); }
+.mc-plan .risk-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; color: #fff; font-weight: 700; margin: 4px 0 8px; }
+.mc-plan .risk-badge.low { background: var(--teal); }
+.mc-plan .risk-badge.moderate { background: var(--amber); }
+.mc-plan .risk-badge.high { background: var(--red); }
+.mc-plan .plan-risk.low { border-left-color: var(--teal); }
+.mc-plan .plan-risk.moderate { border-left-color: var(--amber); }
+.mc-plan .plan-risk.high { border-left-color: var(--red); }
+.mc-plan .risk-pct { font-size: 26px; font-weight: 700; color: var(--ink); }
