@@ -19,8 +19,8 @@ const STATUSES = ['Committed', 'Blocked', 'Testing', 'Business Validation'];   /
 const DONE = 'Done';                                                           // end marker, no duration
 const STATUS_COLORS = {
   'Committed':           '#2E6DA4',  // blue
-  'Blocked':             '#C8553D',  // red
-  'Testing':             '#E9C46A',  // yellow
+  'Blocked':             '#E0395A',  // red
+  'Testing':             '#E3C53E',  // yellow
   'Business Validation': '#7B5EA7'   // purple
 };
 

@@ -5,9 +5,11 @@
 :root {
   --navy:   #1F3A5F;  /* header, headings */
   --blue:   #2E6DA4;  /* primary accent / User Stories */
-  --teal:   #2A9D8F;  /* positive / secondary */
-  --amber:  #E9A23B;  /* warning / 85th percentile */
-  --red:    #C8553D;  /* defects / 95th percentile */
+  /* Signal colours (same as the Monte Carlo likelihood colours) */
+  --teal:   #34A853;  /* green: positive / good */
+  --yellow: #E3C53E;  /* yellow: watch */
+  --amber:  #F28C28;  /* orange: warning / 85th percentile */
+  --red:    #E0395A;  /* red: defects / 95th percentile / bad */
   --slate:  #5B6B7F;  /* secondary text */
   --bg:     #F4F6F9;  /* page background */
   --card:   #FFFFFF;
@@ -275,15 +277,15 @@ td.num, th.num { text-align: right; }
 .page-title { margin: 0 0 4px; font-size: 20px; color: var(--ink); }
 .section-title { margin: 6px 0 12px; font-size: 16px; color: var(--ink); }
 .txt-red { color: var(--red); }
-.txt-amber { color: #B97A14; }
+.txt-amber { color: #C46A10; }
 
 .signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; margin-bottom: 18px; }
 .signal { margin-bottom: 0; border-top: 4px solid var(--teal); }
 .signal.found { border-top-color: var(--red); }
 .signal h3 { margin: 0 0 6px; font-size: 15px; color: var(--ink); }
 .signal .rule { margin: 0 0 10px; font-size: 13px; color: var(--slate); }
-.signal .status { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; background: #E3F4F1; color: #1E7268; }
-.signal.found .status { background: #FBE9E5; color: #A23F2A; }
+.signal .status { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; background: #E3F5E8; color: #1E7B3C; }
+.signal.found .status { background: #FCE6EB; color: #B5203F; }
 .signal ul { margin: 10px 0 0; padding-left: 18px; font-size: 13px; }
 .signal li { margin-bottom: 6px; }
 .signal .meaning { margin: 10px 0 0; font-size: 13px; }
@@ -391,7 +393,7 @@ td.num, th.num { text-align: right; }
 
 /* ---------- Monte Carlo ---------- */
 /* Likelihood colours (same in light and dark view) */
-:root { --lk-red: #E0395A; --lk-orange: #F28C28; --lk-yellow: #E3C53E; --lk-green: #34A853; --lk-big: #1E8449; }
+:root { --lk-red: var(--red); --lk-orange: var(--amber); --lk-yellow: var(--yellow); --lk-green: var(--teal); --lk-big: #1E8449; }
 :root[data-theme="dark"] { --lk-big: #4CC27A; }
 
 .form-row label[hidden], .mc-head-controls label[hidden] { display: none; }
@@ -438,8 +440,8 @@ td.num, th.num { text-align: right; }
   content: ""; position: absolute; right: -30px; top: -30px;
   width: 110px; height: 110px; border-radius: 50%; background: rgba(255, 255, 255, .10);
 }
-.mc-tile.p50 { background: linear-gradient(135deg, #3BAF8F 0%, #2A8C73 100%); }
-.mc-tile.p85 { background: linear-gradient(135deg, #2A9D8F 0%, #1E6F7A 100%); }
+.mc-tile.p50 { background: linear-gradient(135deg, #34A853 0%, #1E8449 100%); }
+.mc-tile.p85 { background: linear-gradient(135deg, #2E9E6B 0%, #1E6F5C 100%); }
 .mc-tile.p95 { background: linear-gradient(135deg, #2C7DA0 0%, #1F5F80 100%); }
 .mc-tile .label { font-size: 13px; font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .03em; }
 .mc-tile .value { font-size: 24px; font-weight: 700; margin: 8px 0 4px; }

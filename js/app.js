@@ -578,7 +578,7 @@ function renderThroughput() {
         label: typeName.charAt(0).toUpperCase() + typeName.slice(1) + ' finished (cumulative)',
         data: totals.map(t => (running += t)),
         borderColor: COLORS.teal,
-        backgroundColor: 'rgba(42,157,143,.15)',
+        backgroundColor: 'rgba(52,168,83,.15)',
         fill: true,
         tension: 0.2
       }]
@@ -1007,10 +1007,10 @@ function renderCycleTime() {
   // Coloured zones behind the dots: green below the median, yellow up to the 85th,
   // orange up to the 95th, red above it (light colours so the dots stay readable).
   const zones = hasStats ? [
-    { from: 0,   to: p50,  color: 'rgba(42, 157, 143, .13)' },  // green
-    { from: p50, to: p85,  color: 'rgba(233, 196, 106, .20)' }, // yellow
-    { from: p85, to: p95,  color: 'rgba(240, 140, 60, .18)' },  // orange
-    { from: p95, to: null, color: 'rgba(200, 85, 61, .15)' }    // red
+    { from: 0,   to: p50,  color: 'rgba(52, 168, 83, .14)' },   // green
+    { from: p50, to: p85,  color: 'rgba(227, 197, 62, .22)' },  // yellow
+    { from: p85, to: p95,  color: 'rgba(242, 140, 40, .18)' },  // orange
+    { from: p95, to: null, color: 'rgba(224, 57, 90, .15)' }    // red
   ] : [];
 
   drawChart('ctScatter', {

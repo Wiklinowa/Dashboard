@@ -8,9 +8,10 @@
 const COLORS = {
   navy:  '#1F3A5F',
   blue:  '#2E6DA4',
-  teal:  '#2A9D8F',
-  amber: '#E9A23B',
-  red:   '#C8553D',
+  teal:  '#34A853',  // green (good)
+  yellow:'#E3C53E',  // yellow (watch)
+  amber: '#F28C28',  // orange (warning)
+  red:   '#E0395A',  // red (bad / defects)
   slate: '#5B6B7F',
   light: '#9DB4CC',
   ink:   '#000000',  // black: the ✕ of excluded points
