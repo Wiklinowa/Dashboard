@@ -1029,11 +1029,27 @@ function renderCycleTime() {
   const toPoint = i => ({ x: i.close.getTime(), y: i.ct, id: i.id });
   const xs = finished.map(i => i.close.getTime());
   const xMin = Math.min(...xs), xMax = Math.max(...xs);
-  const pLine = (label, value, color) => ({
-    type: 'line', label: `${label} (${value} d)`,
-    data: [{ x: xMin, y: value }, { x: xMax, y: value }],
-    borderColor: color, borderDash: [6, 4], borderWidth: 2, pointRadius: 0
-  });
+  // Percentile lines. When two or three lines have the same value (e.g. 85th = 95th),
+  // their dashes are interleaved (orange-red-orange-red…) so every colour stays visible.
+  const lines = [['50th', p50], ['85th', p85], ['95th', p95]];
+  const pLine = (label, value, color) => {
+    const twins = lines.filter(([, v]) => v === value);              // lines on this height
+    const same = twins.length;
+    const place = twins.findIndex(([l]) => l === label);             // 0, 1 or 2
+    const dash = same > 1 ? [12, 12 * (same - 1)] : [6, 4];
+    return {
+      type: 'line', label: `${label} (${value} d)`,
+      data: [{ x: xMin, y: value }, { x: xMax, y: value }],
+      borderColor: color, borderDash: dash, borderDashOffset: same > 1 ? -12 * place : 0,
+      borderWidth: 2, pointRadius: 0
+    };
+  };
+
+  // Y axis: always leave free space above the highest dot / line (about 15%),
+  // rounded up to a "nice" number, so the top line never sits on the chart's edge.
+  const yTop = Math.max(...finished.map(i => i.ct), hasStats ? p95 : 0, 1);
+  const yStep = yTop <= 10 ? 2 : yTop <= 30 ? 5 : 10;
+  const yMax = Math.ceil((yTop * 1.15 + 1) / yStep) * yStep;
 
   // Coloured zones behind the dots: green below the median, yellow up to the 85th,
   // orange up to the 95th, red above it (light colours so the dots stay readable).
@@ -1065,7 +1081,7 @@ function renderCycleTime() {
         // A little padding left/right so dots at the edges (or a single day) are not cut off.
         x: { type: 'linear', min: xMin - 2 * DAY_MS, max: xMax + 2 * DAY_MS,
              ticks: { callback: v => formatShortDate(new Date(v)) }, title: { display: true, text: 'Close date' } },
-        y: { beginAtZero: true, title: { display: true, text: 'Cycle time (days)' } }
+        y: { beginAtZero: true, max: yMax, title: { display: true, text: 'Cycle time (days)' } }
       },
       plugins: {
         yBands: { bands: zones },
