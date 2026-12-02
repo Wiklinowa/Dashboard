@@ -182,7 +182,11 @@ document.getElementById('sumIteration').addEventListener('change', () => renderI
 /** All summary numbers for one iteration (null = not available). */
 function iterationNumbers(n, weeks, items) {
   const done = items.filter(i => i.iteration === n && i.close);
-  const cts = done.map(i => i.ct).filter(v => v !== null);
+  const ctOf = list => list.map(i => i.ct).filter(v => v !== null);
+  const cts = ctOf(done);
+  const usCts = ctOf(done.filter(i => i.type === 'US'));
+  const bugCts = ctOf(done.filter(i => i.type === 'Defect'));
+  const pct = (list, p) => list.length ? percentile(list, p) : null;
   const weekCount = weeks.filter(w => w.iteration === n).length;
   const sle = teamSle();
 
@@ -199,24 +203,41 @@ function iterationNumbers(n, weeks, items) {
   return {
     throughput: done.length,
     perWeek: weekCount ? done.length / weekCount : null,
+    stories: done.filter(i => i.type === 'US').length,
+    defects: done.filter(i => i.type === 'Defect').length,
     defectShare: done.length ? 100 * done.filter(i => i.type === 'Defect').length / done.length : null,
-    p50: cts.length ? percentile(cts, 50) : null,
-    p85: cts.length ? percentile(cts, 85) : null,
+    p50: pct(cts, 50),       p85: pct(cts, 85),
+    usP50: pct(usCts, 50),   usP85: pct(usCts, 85),
+    bugP50: pct(bugCts, 50), bugP85: pct(bugCts, 85),
     sleHit: cts.length ? 100 * cts.filter(c => c <= sle).length / cts.length : null,
     blocked, flow
   };
 }
 
-// The tiles: label, how to show the value, and whether a higher number is better.
-const SUMMARY_TILES = [
-  { key: 'throughput',  label: 'Throughput',         fmt: v => v + ' items',      higherIsBetter: true },
-  { key: 'perWeek',     label: 'Items per week',     fmt: v => round(v),          higherIsBetter: true },
-  { key: 'p50',         label: 'CT 50th percentile', fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
-  { key: 'p85',         label: 'CT 85th percentile', fmt: v => v + ' d',          higherIsBetter: false, unit: ' d' },
-  { key: 'sleHit',      label: 'SLE hit rate',       fmt: v => round(v) + '%',    higherIsBetter: true,  unit: ' pp' },
-  { key: 'defectShare', label: 'Defect share',       fmt: v => round(v) + '%',    higherIsBetter: false, unit: ' pp' },
-  { key: 'blocked',     label: '% time Blocked',     fmt: v => round(v) + '%',    higherIsBetter: false, unit: ' pp' },
-  { key: 'flow',        label: 'Flow efficiency',    fmt: v => round(v) + '%',    higherIsBetter: true,  unit: ' pp' }
+// The tiles in three rows: label, how to show the value, and whether a higher number is better
+// (higherIsBetter: null = neutral, the tile stays blue and only shows the change).
+const days = v => v + ' d';
+const SUMMARY_ROWS = [
+  { title: 'Delivery', tiles: [
+    { key: 'throughput',  label: 'Throughput',         fmt: v => v + ' items',   higherIsBetter: true },
+    { key: 'perWeek',     label: 'Items per week',     fmt: v => round(v),       higherIsBetter: true },
+    { key: 'stories',     label: 'User Stories',       fmt: v => v,              higherIsBetter: true },
+    { key: 'defects',     label: 'Defects',            fmt: v => v,              higherIsBetter: null },
+    { key: 'defectShare', label: 'Defect share',       fmt: v => round(v) + '%', higherIsBetter: false, unit: ' pp' }
+  ] },
+  { title: 'Cycle time', tiles: [
+    { key: 'p50',    label: 'CT 50th – all',          fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'p85',    label: 'CT 85th – all',          fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'usP50',  label: 'CT 50th – User Stories', fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'usP85',  label: 'CT 85th – User Stories', fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'bugP50', label: 'CT 50th – Defects',      fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'bugP85', label: 'CT 85th – Defects',      fmt: days, higherIsBetter: false, unit: ' d' }
+  ] },
+  { title: 'Flow', tiles: [
+    { key: 'sleHit',  label: 'SLE hit rate',    fmt: v => round(v) + '%', higherIsBetter: true,  unit: ' pp' },
+    { key: 'blocked', label: '% time Blocked',  fmt: v => round(v) + '%', higherIsBetter: false, unit: ' pp' },
+    { key: 'flow',    label: 'Flow efficiency', fmt: v => round(v) + '%', higherIsBetter: true,  unit: ' pp' }
+  ] }
 ];
 
 function renderIterationSummary() {
@@ -243,22 +264,32 @@ function renderIterationSummary() {
     ` (${iterWeeks.length} week${iterWeeks.length === 1 ? '' : 's'}) · SLE = ${teamSle()} days` +
     (previous !== null ? ` · compared with Iteration ${previous}` : ' · first iteration, nothing to compare with');
 
-  const box = document.getElementById('sumKpis');
-  box.replaceChildren(...SUMMARY_TILES.filter(t => t.key !== 'blocked' && t.key !== 'flow' || now[t.key] !== null).map(t => {
+  // One tile: value, change vs the previous iteration, green = better / red = worse.
+  const makeTile = t => {
     const value = now[t.key];
     const tile = el('div', 'kpi');
     tile.append(el('div', 'label', t.label), el('div', 'value', value === null ? '–' : t.fmt(value)));
     const old = before ? before[t.key] : null;
     if (value !== null && old !== null) {
       const diff = round(value - old);
-      const better = diff === 0 ? null : (diff > 0) === t.higherIsBetter;
+      const better = diff === 0 || t.higherIsBetter === null ? null : (diff > 0) === t.higherIsBetter;
       const text = diff === 0 ? '= no change' : `${diff > 0 ? '↑' : '↓'} ${Math.abs(diff)}${t.unit || ''} (was ${t.fmt(old)})`;
       tile.append(el('div', 'delta ' + (better === null ? 'same' : better ? 'good' : 'bad'), text));
       if (better !== null) tile.classList.add(better ? 'teal' : 'red');
     } else {
-      tile.append(el('div', 'delta same', before ? 'no data for the previous iteration' : '\u00a0'));
+      tile.append(el('div', 'delta same', value === null ? (t.key === 'blocked' || t.key === 'flow' ? 'no StatusLog data for this iteration' : 'no items') : before ? 'no data for the previous iteration' : '\u00a0'));
     }
     return tile;
+  };
+
+  // Three rows with a small title each. Blocked / Flow efficiency are shown only when the file has a StatusLog sheet.
+  document.getElementById('sumKpis').replaceChildren(...SUMMARY_ROWS.map(row => {
+    const tiles = row.tiles.filter(t => (t.key !== 'blocked' && t.key !== 'flow') || state.data.statusLog);
+    const grid = el('div', 'kpis sum-row');
+    grid.append(...tiles.map(makeTile));
+    const wrap = el('div', 'sum-group');
+    wrap.append(el('div', 'sum-title', row.title), grid);
+    return wrap;
   }));
 }
 
