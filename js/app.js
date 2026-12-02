@@ -72,10 +72,10 @@ async function loadFile(file) {
   try {
     state.data = await readExcelFile(file);
     state.ctExcluded.clear();
-    if (!state.data.items.length) throw new Error('No work items (rows with an ID) were found.');
+    if (!state.data.items.length) throw new Error('No items (rows with an ID) were found.');
 
     msg.className = 'message ok';
-    msg.textContent = `✓ Loaded ${state.data.items.length} work items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}"` +
+    msg.textContent = `✓ Loaded ${state.data.items.length} items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}"` +
       (state.data.statusLog ? ` and ${state.data.statusLog.length} status entries from "StatusLog".` : '.');
 
     const badge = document.getElementById('fileBadge');
@@ -154,7 +154,7 @@ function renderCurrentTab() {
 }
 
 /* =========================================================
-   TAB: DATA – summary + searchable table of all work items
+   TAB: DATA – summary + searchable table of all items
    ========================================================= */
 function renderData() {
   const { weeks, items } = filtered();
@@ -163,9 +163,9 @@ function renderData() {
   const last  = closes.length ? new Date(Math.max(...closes)) : null;
 
   renderKpis('dataKpis', [
-    { label: 'Work items',   value: items.length },
-    { label: 'User Stories', value: items.filter(i => i.type === 'US').length },
-    { label: 'Defects',      value: items.filter(i => i.type === 'Defect').length, color: 'red' },
+    { label: 'Items',   value: items.length },
+    { label: 'PBIs', value: items.filter(i => i.type === 'US').length },
+    { label: 'Bugs',      value: items.filter(i => i.type === 'Defect').length, color: 'red' },
     { label: 'Weeks',        value: weeks.length, hint: `${iterationsOf(weeks).length} iterations · ${wavesOf(weeks).length} waves` },
     { label: 'Period',       value: first ? formatShortDate(first) + ' – ' + formatShortDate(last) : '–', hint: 'first to last close date' }
   ]);
@@ -221,17 +221,17 @@ const SUMMARY_ROWS = [
   { title: 'Delivery', tiles: [
     { key: 'throughput',  label: 'Throughput',         fmt: v => v + ' items',   higherIsBetter: true },
     { key: 'perWeek',     label: 'Items per week',     fmt: v => round(v),       higherIsBetter: true },
-    { key: 'stories',     label: 'User Stories',       fmt: v => v,              higherIsBetter: true },
-    { key: 'defects',     label: 'Defects',            fmt: v => v,              higherIsBetter: null },
-    { key: 'defectShare', label: 'Defect share',       fmt: v => round(v) + '%', higherIsBetter: false, unit: ' pp' }
+    { key: 'stories',     label: 'PBIs',       fmt: v => v,              higherIsBetter: true },
+    { key: 'defects',     label: 'Bugs',            fmt: v => v,              higherIsBetter: null },
+    { key: 'defectShare', label: 'Bug share',       fmt: v => round(v) + '%', higherIsBetter: false, unit: ' pp' }
   ] },
   { title: 'Cycle time', tiles: [
     { key: 'p50',    label: 'CT 50th – all',          fmt: days, higherIsBetter: false, unit: ' d' },
     { key: 'p85',    label: 'CT 85th – all',          fmt: days, higherIsBetter: false, unit: ' d' },
-    { key: 'usP50',  label: 'CT 50th – User Stories', fmt: days, higherIsBetter: false, unit: ' d' },
-    { key: 'usP85',  label: 'CT 85th – User Stories', fmt: days, higherIsBetter: false, unit: ' d' },
-    { key: 'bugP50', label: 'CT 50th – Defects',      fmt: days, higherIsBetter: false, unit: ' d' },
-    { key: 'bugP85', label: 'CT 85th – Defects',      fmt: days, higherIsBetter: false, unit: ' d' }
+    { key: 'usP50',  label: 'CT 50th – PBIs', fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'usP85',  label: 'CT 85th – PBIs', fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'bugP50', label: 'CT 50th – Bugs',      fmt: days, higherIsBetter: false, unit: ' d' },
+    { key: 'bugP85', label: 'CT 85th – Bugs',      fmt: days, higherIsBetter: false, unit: ' d' }
   ] },
   { title: 'Flow', tiles: [
     { key: 'sleHit',  label: 'SLE hit rate',    fmt: v => round(v) + '%', higherIsBetter: true,  unit: ' pp' },
@@ -303,7 +303,7 @@ function drawDataTable() {
 
   const rows = filtered().items.filter(i =>
     (type === 'ALL' || i.type === type) &&
-    (!search || [i.id, i.wave, i.week, i.type, 'iteration ' + i.iteration].join(' ').toLowerCase().includes(search))
+    (!search || [i.id, i.wave, i.week, i.type, typeName(i.type), 'iteration ' + i.iteration].join(' ').toLowerCase().includes(search))
   );
 
   renderTable('dataTable', [
@@ -491,14 +491,14 @@ function filterBarSelection(prefix) {
       : 'Period: no weeks selected';
   }
 
-  // Type filter: keep only User Stories or only Defects.
+  // Type filter: keep only PBIs or only Bugs.
   // Weeks stay in the list even if they have 0 items of that type – this keeps averages honest.
-  // (SPs vs CT has no Type filter – it always looks at User Stories only.)
+  // (SPs vs CT has no Type filter – it always looks at PBIs only.)
   const typeSelect = document.getElementById(prefix + 'Type');
   const type = typeSelect ? typeSelect.value : 'ALL';
 
   // Effort filter (only if this tab has one): a story-point value,
-  // or "NONE" for items without an Effort value (e.g. most Defects).
+  // or "NONE" for items without an Effort value (e.g. most Bugs).
   let effort = 'ALL';
   if (document.getElementById(prefix + 'Effort')) {
     const sizes = [...new Set(items.filter(i => i.effort !== null).map(i => i.effort))].sort((a, b) => a - b);
@@ -533,7 +533,7 @@ function iterationGroups(weeks) {
 
 function renderThroughput() {
   const { weeks, items, type } = filterBarSelection('tp');
-  const typeName = type === 'US' ? 'User Stories' : type === 'Defect' ? 'Defects' : 'items';
+  const typeName = type === 'US' ? 'PBIs' : type === 'Defect' ? 'Bugs' : 'items';
   // Only show the bar series for the chosen type(s).
   const showUS = type !== 'Defect', showDefects = type !== 'US';
   const tp = weeklyThroughput(weeks, items);
@@ -556,8 +556,8 @@ function renderThroughput() {
     data: {
       labels,
       datasets: [
-        showUS && { label: 'User Stories', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
-        showDefects && { label: 'Defects',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 },
+        showUS && { label: 'PBIs', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
+        showDefects && { label: 'Bugs',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 },
         referenceLine('Average ' + typeName + ' (' + round(avg) + ')', avg, labels.length, COLORS.amber)
       ].filter(Boolean) // drop the hidden series
     },
@@ -589,8 +589,8 @@ function renderThroughput() {
     data: {
       labels: iterations.map(i => 'Iteration ' + i),
       datasets: [
-        showUS && { label: 'User Stories', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
-        showDefects && { label: 'Defects',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
+        showUS && { label: 'PBIs', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
+        showDefects && { label: 'Bugs',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
       ].filter(Boolean)
     },
     plugins: [barTotals],
@@ -707,7 +707,7 @@ function renderMonteCarlo() {
   document.getElementById('mcBacklogValue').textContent = backlog;
   document.getElementById('mcWeeksBox').hidden = horizon !== 'weeks';
 
-  // --- Input data range (Iteration / Week filter) – User Stories only ---
+  // --- Input data range (Iteration / Week filter) – PBIs only ---
   const { weeks, items } = filterBarSelection('mc');
   const relevant = items.filter(i => i.type === 'US');
   const samples = weeklyThroughput(weeks, relevant).map(t => t.total); // e.g. [0, 1, 0, 4, 4, 4, …]
@@ -736,7 +736,7 @@ function renderMonteCarlo() {
   const problem = !samples.length
     ? 'No weeks selected in the input data range.'
     : sum(samples) === 0
-      ? 'Not enough data – no User Stories were finished in the selected weeks.'
+      ? 'Not enough data – no PBIs were finished in the selected weeks.'
       : !target || weeksToTarget < 1
         ? 'The target date must be at least one full week (7 days) after the start date.'
         : '';
@@ -803,7 +803,7 @@ function renderMonteCarlo() {
         } }
       },
       scales: {
-        x: { title: { display: true, text: `Weeks to complete ${backlog} work items (from ${formatDate(start)}) | ${stabilityText}` } },
+        x: { title: { display: true, text: `Weeks to complete ${backlog} items (from ${formatDate(start)}) | ${stabilityText}` } },
         y: { title: { display: true, text: 'Number of simulations' } }
       }
     }
@@ -877,7 +877,7 @@ function renderMonteCarlo() {
         } }
       },
       scales: {
-        x: { title: { display: true, text: `Work items completed in ${plural(weeksA, 'week')} | ${stabilityText}` } },
+        x: { title: { display: true, text: `Items completed in ${plural(weeksA, 'week')} | ${stabilityText}` } },
         y: { title: { display: true, text: 'Number of simulations' } }
       }
     }
@@ -894,7 +894,7 @@ function renderMonteCarlo() {
       `${a95} items is the "safe" number (95%).`,
     `The most frequent result was ${histA.labels[histMode]} items (${round(100 * histA.counts[histMode] / runs)}% of simulations); ` +
       `results range from ${minA} to ${maxA} items.`,
-    `Based on ${plural(samples.length, 'past week')} of User Stories only, Defects left out (average ${round(avgTp)} per week` +
+    `Based on ${plural(samples.length, 'past week')} of PBIs only, Bugs left out (average ${round(avgTp)} per week` +
       (zeroWeeks ? `, ${plural(zeroWeeks, 'week')} with nothing finished` : '') + ').',
     stability === null ? '' : stability <= 25
       ? `Stability is ${stability}% (below 25%): the pace in the first and second half of the input weeks is similar, so the forecast is trustworthy.`
@@ -1049,8 +1049,8 @@ function renderCycleTime() {
     plugins: [yBands],
     data: {
       datasets: [
-        showUS && { label: 'User Stories', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
-        showDefects && { label: 'Defects', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
+        showUS && { label: 'PBIs', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
+        showDefects && { label: 'Bugs', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
         // Excluded items: a thick black X ("crossRot" is Chart.js' name for an X shape)
         excluded.length && { label: 'Excluded', data: excluded.map(toPoint), excluded: true,
           pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 8, borderColor: COLORS.ink, borderWidth: 3, pointHoverBorderWidth: 3 },
@@ -1122,8 +1122,8 @@ function renderCycleTime() {
   // Statistics table (rows for a hidden type are left out)
   const groups = [
     { name: 'All items',    list: cts },
-    showUS      && { name: 'User Stories', list: done.filter(i => i.type === 'US').map(i => i.ct) },
-    showDefects && { name: 'Defects',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
+    showUS      && { name: 'PBIs', list: done.filter(i => i.type === 'US').map(i => i.ct) },
+    showDefects && { name: 'Bugs',      list: done.filter(i => i.type === 'Defect').map(i => i.ct) }
   ].filter(Boolean);
   renderTable('ctTable', statColumns('Group'), type === 'ALL' ? groups : groups.slice(1));
   renderTailAnalysis(done);
@@ -1249,7 +1249,7 @@ function renderTailAnalysis(done) {
   verdict.replaceChildren(...lines.map(t => el('p', '', t)));
 
   // Per type (only types that have items).
-  const rows = [['All items', done], ['User Stories', done.filter(i => i.type === 'US')], ['Defects', done.filter(i => i.type === 'Defect')]]
+  const rows = [['All items', done], ['PBIs', done.filter(i => i.type === 'US')], ['Bugs', done.filter(i => i.type === 'Defect')]]
     .map(([name, list]) => ({ name, ...tailStats(list.map(i => i.ct)) }))
     .filter(r => r.n && r.ratio !== null);
   renderTable('tailTable', [
@@ -1267,7 +1267,7 @@ function renderTailAnalysis(done) {
    ========================================================= */
 function renderStoryPoints() {
   // The filter bar (Iteration / Week) decides which items are used.
-  // Defects are always left out: they have no story points.
+  // Bugs are always left out: they have no story points.
   const { items } = filterBarSelection('sp');
   const finished  = items.filter(i => i.type === 'US' && i.ct !== null);
   const estimated = finished.filter(i => i.effort !== null);
@@ -1275,8 +1275,8 @@ function renderStoryPoints() {
   const r = pearson(estimated.map(i => i.effort), estimated.map(i => i.ct));
 
   renderKpis('spKpis', [
-    { label: 'Estimated stories', value: estimated.length,
-      hint: estimated.length ? `${unestimatedStories} User Stories without estimate` : 'no items with story points in this selection' },
+    { label: 'Estimated PBIs', value: estimated.length,
+      hint: estimated.length ? `${unestimatedStories} PBIs without estimate` : 'no items with story points in this selection' },
     { label: 'Correlation (r)',   value: round(r, 2), hint: describeCorrelation(r), color: Math.abs(r) < 0.3 ? 'amber' : 'teal' },
     { label: 'Explained by size', value: Math.round(r * r * 100) + '%', hint: 'of cycle-time variation (r²)' },
     { label: 'Avg days per point', value: round(sum(estimated.map(i => i.ct)) / (sum(estimated.map(i => i.effort)) || 1)) }
@@ -1293,7 +1293,7 @@ function renderStoryPoints() {
 
   drawChart('spScatter', {
     type: 'scatter',
-    data: { datasets: [{ label: 'User Story', data: points, backgroundColor: 'rgba(46,109,164,.7)', pointRadius: 6 }] },
+    data: { datasets: [{ label: 'PBI', data: points, backgroundColor: 'rgba(46,109,164,.7)', pointRadius: 6 }] },
     options: {
       plugins: {
         legend: { display: false },
@@ -1325,7 +1325,7 @@ function renderStoryPoints() {
 }
 
 /* =========================================================
-   TAB: PBI ANALYSIS – User Stories: velocity, size, waves
+   TAB: PBI ANALYSIS – PBIs: velocity, size, waves
    ========================================================= */
 function renderPbi() {
   const { weeks, items } = filtered();
@@ -1402,7 +1402,7 @@ function renderPbi() {
 }
 
 /* =========================================================
-   TAB: BUGS – defect volume, share and speed
+   TAB: BUGS – bug volume, share and speed
    ========================================================= */
 function renderBugs() {
   const { weeks, items } = filtered();
@@ -1411,11 +1411,11 @@ function renderBugs() {
   const usCt  = items.filter(i => i.type === 'US').map(i => i.ct).filter(v => v !== null);
 
   renderKpis('bugKpis', [
-    { label: 'Defects closed',     value: bugs.length, color: 'red' },
-    { label: 'Defect share',       value: (items.length ? Math.round(bugs.length / items.length * 100) : 0) + '%', hint: 'of all finished items' },
-    { label: 'Median defect CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', color: 'amber', hint: 'User Stories: ' + median(usCt) + ' d' },
-    { label: '85th % defect CT',   value: (bugCt.length ? percentile(bugCt, 85) : '–') + ' d' },
-    { label: 'Weeks with defects', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length }
+    { label: 'Bugs closed',     value: bugs.length, color: 'red' },
+    { label: 'Bug share',       value: (items.length ? Math.round(bugs.length / items.length * 100) : 0) + '%', hint: 'of all finished items' },
+    { label: 'Median bug CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', color: 'amber', hint: 'PBIs: ' + median(usCt) + ' d' },
+    { label: '85th % bug CT',   value: (bugCt.length ? percentile(bugCt, 85) : '–') + ' d' },
+    { label: 'Weeks with bugs', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length }
   ]);
 
   const tp = weeklyThroughput(weeks, items);
@@ -1423,7 +1423,7 @@ function renderBugs() {
     type: 'bar',
     data: {
       labels: tp.map(t => t.week.name),
-      datasets: [{ label: 'Defects', data: tp.map(t => t.defects), backgroundColor: COLORS.red }]
+      datasets: [{ label: 'Bugs', data: tp.map(t => t.defects), backgroundColor: COLORS.red }]
     },
     plugins: [iterationBrackets], // brackets under the weeks, like on Throughput
     options: {
@@ -1446,8 +1446,8 @@ function renderBugs() {
     data: {
       labels: waves,
       datasets: [
-        { label: 'User Stories', data: usPerWave,  backgroundColor: COLORS.blue, stack: 's' },
-        { label: 'Defects',      data: bugPerWave, backgroundColor: COLORS.red,  stack: 's' }
+        { label: 'PBIs', data: usPerWave,  backgroundColor: COLORS.blue, stack: 's' },
+        { label: 'Bugs',      data: bugPerWave, backgroundColor: COLORS.red,  stack: 's' }
       ]
     },
     options: {
@@ -1457,7 +1457,7 @@ function renderBugs() {
           callbacks: {
             footer: ctx => {
               const i = ctx[0].dataIndex, total = usPerWave[i] + bugPerWave[i];
-              return 'Defect share: ' + (total ? Math.round(bugPerWave[i] / total * 100) : 0) + '%';
+              return 'Bug share: ' + (total ? Math.round(bugPerWave[i] / total * 100) : 0) + '%';
             }
           }
         }

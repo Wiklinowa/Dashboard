@@ -2,16 +2,16 @@
    Item analysis tab
    Joins the "All" sheet (CT, Effort, Iteration, Type, Wave, Title)
    with the "StatusLog" sheet (ID, Status, Start, Reason) by ID and shows
-   how long each PBI spent in each status.
+   how long each item spent in each status.
 
    Rules (agreed with the team):
    - StatusLog is sorted by ID, then Start.
    - Days in a status = Start of the next row − Start of this row (calendar days).
      The last status ends at the "Done" row, or at Close from "All" when there is no Done row.
-   - All segments of the same status are added up per PBI.
+   - All segments of the same status are added up per item.
    - Cycle time = CT from "All". A warning is shown when it differs from
      (Done − first Committed + 1).
-   - SLE = 85th percentile of CT of all PBIs in the file (filters do not change it).
+   - SLE = 85th percentile of CT of all items in the file (filters do not change it).
    ========================================================= */
 
 /* ---------- Statuses and their colours (the same everywhere on this page) ---------- */
@@ -24,7 +24,7 @@ const STATUS_COLORS = {
   'Business Validation': '#7B5EA7'   // purple
 };
 
-// Flow efficiency: share of status days in which the PBI was actively worked on.
+// Flow efficiency: share of status days in which the item was actively worked on.
 // Active = Committed + Testing. Waiting = Blocked + Business Validation.
 const ACTIVE_STATUSES = ['Committed', 'Testing'];
 const flowEfficiency = (days, total) => (total ? Math.round(100 * sum(ACTIVE_STATUSES.map(s => days[s])) / total) : null);
@@ -39,11 +39,11 @@ function normaliseStatus(name) {
   return [...STATUSES, DONE].find(s => s.toLowerCase() === key) || null;
 }
 
-/* ---------- 1. Build one record per PBI + the data quality warnings ---------- */
+/* ---------- 1. Build one record per item + the data quality warnings ---------- */
 
 /**
  * Returns { pbis: [...], warnings: [...], sle }.
- * Each PBI = { id, title, type, wave, iteration, effort, ct, close,
+ * Each item = { id, title, type, wave, iteration, effort, ct, close,
  *              segments: [{ status, start, end, days, reason }],
  *              days: { status: total }, totalDays, blockedDays, reason, doneDate, history }
  * Cached until a new file is loaded.
@@ -61,16 +61,16 @@ function buildItemAnalysis() {
 
   // Check: status names outside the allowed list.
   log.filter(e => !normaliseStatus(e.status)).forEach(e =>
-    warnings.push(`Row ${e.row}: PBI ${e.id} has an unknown status “${e.status || '(empty)'}” – it is ignored.`));
+    warnings.push(`Row ${e.row}: item ${e.id} has an unknown status “${e.status || '(empty)'}” – it is ignored.`));
   log.filter(e => !e.start).forEach(e =>
-    warnings.push(`Row ${e.row}: PBI ${e.id} has no valid Start date – the row is ignored.`));
+    warnings.push(`Row ${e.row}: item ${e.id} has no valid Start date – the row is ignored.`));
 
   // Check: IDs in StatusLog but not in "All", and the other way round.
   Object.keys(logById).filter(id => !itemsById.has(id)).forEach(id =>
-    warnings.push(`PBI ${id} is in StatusLog but not in the “All” sheet – it is not shown.`));
+    warnings.push(`Item ${id} is in StatusLog but not in the “All” sheet – it is not shown.`));
   const notInLog = [...itemsById.keys()].filter(id => !logById[id]);
   if (notInLog.length) {
-    warnings.push(`${notInLog.length} PBI${notInLog.length === 1 ? '' : 's'} in the “All” sheet ${notInLog.length === 1 ? 'has' : 'have'} no StatusLog rows and ${notInLog.length === 1 ? 'is' : 'are'} not shown: ` +
+    warnings.push(`${notInLog.length} item${notInLog.length === 1 ? '' : 's'} in the “All” sheet ${notInLog.length === 1 ? 'has' : 'have'} no StatusLog rows and ${notInLog.length === 1 ? 'is' : 'are'} not shown: ` +
       notInLog.join(', ') + '.');
   }
 
@@ -83,7 +83,7 @@ function buildItemAnalysis() {
     const valid = rawRows.filter(e => e.start && normaliseStatus(e.status));
     for (let i = 1; i < valid.length; i++) {
       if (valid[i].start < valid[i - 1].start) {
-        warnings.push(`PBI ${id}: dates are out of order in the sheet (row ${valid[i].row} is earlier than row ${valid[i - 1].row}). Rows were sorted by Start.`);
+        warnings.push(`Item ${id}: dates are out of order in the sheet (row ${valid[i].row} is earlier than row ${valid[i - 1].row}). Rows were sorted by Start.`);
         break;
       }
     }
@@ -98,15 +98,15 @@ function buildItemAnalysis() {
 
     // Check: missing Done / missing Committed.
     if (doneIndex < 0) {
-      warnings.push(`PBI ${id}: no “Done” row – the last status ends at Close from the “All” sheet` +
+      warnings.push(`Item ${id}: no “Done” row – the last status ends at Close from the “All” sheet` +
         (item.close ? ` (${formatDate(item.close)}).` : ', but Close is empty too.'));
     }
-    if (!firstCommitted) warnings.push(`PBI ${id}: no “Committed” row.`);
+    if (!firstCommitted) warnings.push(`Item ${id}: no “Committed” row.`);
     if (firstCommitted && rows[0].status !== 'Committed') {
-      warnings.push(`PBI ${id}: has status “${rows[0].status}” before the first “Committed”.`);
+      warnings.push(`Item ${id}: has status “${rows[0].status}” before the first “Committed”.`);
     }
     if (doneIndex >= 0 && doneIndex < rows.length - 1) {
-      warnings.push(`PBI ${id}: has ${rows.length - 1 - doneIndex} row(s) after “Done” – they are ignored.`);
+      warnings.push(`Item ${id}: has ${rows.length - 1 - doneIndex} row(s) after “Done” – they are ignored.`);
     }
 
     // The moment the work ended: the Done row, otherwise Close from "All".
@@ -131,7 +131,7 @@ function buildItemAnalysis() {
     if (firstCommitted && endDate && item.ct !== null) {
       const calculated = daysBetween(firstCommitted.start, endDate) + 1;
       if (calculated !== item.ct) {
-        warnings.push(`PBI ${id}: CT in “All” is ${item.ct} days, but StatusLog gives ${calculated} days ` +
+        warnings.push(`Item ${id}: CT in “All” is ${item.ct} days, but StatusLog gives ${calculated} days ` +
           `(${formatDate(endDate)} − ${formatDate(firstCommitted.start)} + 1).`);
       }
     }
@@ -153,7 +153,7 @@ function buildItemAnalysis() {
     });
   });
 
-  // SLE = 85th percentile of CT over all PBIs of the dataset (with or without StatusLog).
+  // SLE = 85th percentile of CT over all items of the dataset (with or without StatusLog).
   const sle = teamSle();
 
   itemAnalysisCache = { data: state.data, pbis, warnings, sle };
@@ -169,8 +169,8 @@ document.getElementById('iaSort').addEventListener('change', () => renderItemAna
 const weekEnd = w => w.end || addDays(w.start, 6);
 
 /**
- * PBIs left after the Wave filter and this page's filter bar.
- * A PBI is kept when it was in progress in at least one chosen week.
+ * items left after the Wave filter and this page's filter bar.
+ * A item is kept when it was in progress in at least one chosen week.
  * Returns { weeks, pbis }.
  */
 function itemAnalysisSelection(pbis) {
@@ -210,7 +210,7 @@ function statusDaysPerWeek(weeks, pbis) {
 
 /* ---------- 3. Draw the page ---------- */
 
-let iaSelectedId = null;   // PBI shown in the detail panel
+let iaSelectedId = null;   // item shown in the detail panel
 
 function renderItemAnalysis() {
   const hasLog = !!state.data.statusLog;
@@ -242,15 +242,15 @@ function renderItemAnalysis() {
   renderBlockedPareto(shown);
 }
 
-/** KPI cards: number of PBIs, median CT, SLE, total days, % time Blocked. */
+/** KPI cards: number of items, median CT, SLE, total days, % time Blocked. */
 function renderItemKpis(shown, sle) {
   const cts = shown.map(p => p.ct).filter(v => v !== null);
   const totalDays = sum(shown.map(p => p.totalDays));
   const blocked = sum(shown.map(p => p.blockedDays));
   renderKpis('iaKpis', [
-    { label: 'PBIs', value: shown.length, hint: 'with a status history' },
+    { label: 'Items', value: shown.length, hint: 'with a status history' },
     { label: 'Median CT', value: cts.length ? median(cts) + ' d' : '–', hint: 'cycle time, 50%', color: 'teal' },
-    { label: 'SLE (P85)', value: sle + ' d', hint: '85% of all PBIs finish within', color: 'amber' },
+    { label: 'SLE (P85)', value: sle + ' d', hint: '85% of all items finish within', color: 'amber' },
     { label: 'Total days', value: totalDays, hint: 'sum of all status days' },
     { label: '% time Blocked', value: totalDays ? round(100 * blocked / totalDays) + '%' : '–',
       hint: blocked + ' blocked days', color: 'red' },
@@ -360,7 +360,7 @@ function renderShareNote(shown) {
     : '';
 }
 
-/** Section 5: average days per status per PBI, per iteration (grouped bars + table). */
+/** Section 5: average days per status per item, per iteration (grouped bars + table). */
 function renderAverageDays(groups) {
   const avg = (g, s) => round(g.days[s] / g.count);
 
@@ -376,22 +376,22 @@ function renderAverageDays(groups) {
       maintainAspectRatio: false,
       scales: {
         x: { ticks: { font: { size: 14 } } },
-        y: { beginAtZero: true, title: { display: true, text: 'Average days per PBI' }, ticks: { font: { size: 13 } } }
+        y: { beginAtZero: true, title: { display: true, text: 'Average days per item' }, ticks: { font: { size: 13 } } }
       },
       plugins: {
         legend: { labels: { font: { size: 14 } } },
-        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.raw} days per PBI` } }
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.raw} days per item` } }
       }
     }
   });
 
-  fillSimpleTable('iaAvgTable', ['Iteration', 'PBIs', ...STATUSES, 'Total', 'Flow efficiency'],
+  fillSimpleTable('iaAvgTable', ['Iteration', 'Items', ...STATUSES, 'Total', 'Flow efficiency'],
     groups.map(g => ['Iteration ' + g.iteration, String(g.count),
       ...STATUSES.map(s => String(avg(g, s))), String(round(g.total / g.count)),
       pctText(flowEfficiency(g.days, g.total))]));
 }
 
-/* ---------- 4. PBI timeline (Gantt-style, plain HTML) ---------- */
+/* ---------- 4. item timeline (Gantt-style, plain HTML) ---------- */
 
 // One shared tooltip for all timeline segments.
 const iaTip = el('div', 'tl-tip');
@@ -424,7 +424,7 @@ function renderTimeline(shown, sle) {
 
   const box = document.getElementById('iaTimeline');
   if (!shown.length) {
-    box.replaceChildren(el('p', 'muted', 'No PBIs match the filters.'));
+    box.replaceChildren(el('p', 'muted', 'No items match the filters.'));
     return;
   }
 
@@ -444,7 +444,7 @@ function renderTimeline(shown, sle) {
   const head = el('div', 'tl-row tl-head');
   const axis = el('div', 'tl-axis');
   ticks.forEach(t => { const s = el('span', '', formatShortDate(t)); s.style.left = pos(t); axis.append(s); });
-  head.append(el('div', '', 'PBI'), axis, el('div', 'tl-num', 'Effort'), el('div', 'tl-num', 'CT'),
+  head.append(el('div', '', 'Item'), axis, el('div', 'tl-num', 'Effort'), el('div', 'tl-num', 'CT'),
     el('div', 'tl-num', 'Blocked'), el('div', 'tl-num', 'Flow eff.'), el('div', '', 'Reason'));
 
   const rows = sortPbis(shown).map(p => {
@@ -502,7 +502,7 @@ iaTimelineBox.addEventListener('mousemove', event => {
 });
 iaTimelineBox.addEventListener('mouseleave', () => { iaTip.hidden = true; });
 
-// Click a PBI -> show (or hide, on a second click) its detail panel.
+// Click a item -> show (or hide, on a second click) its detail panel.
 iaTimelineBox.addEventListener('click', event => {
   const row = event.target.closest('.tl-pbi');
   if (!row) return;
@@ -511,7 +511,7 @@ iaTimelineBox.addEventListener('click', event => {
   if (iaSelectedId) document.getElementById('iaDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
-/* ---------- 5. Detail panel: the full status history of one PBI ---------- */
+/* ---------- 5. Detail panel: the full status history of one item ---------- */
 
 function renderItemDetail(shown, sle) {
   const panel = document.getElementById('iaDetail');
@@ -520,20 +520,20 @@ function renderItemDetail(shown, sle) {
   if (!p) return;
 
   const head = el('div', 'card-head');
-  head.append(el('h2', '', 'PBI ' + p.id + (p.title ? ' – ' + p.title : '')));
+  head.append(el('h2', '', 'Item ' + p.id + (p.title ? ' – ' + p.title : '')));
   const close = el('button', 'btn btn-light', 'Close');
   close.addEventListener('click', () => { iaSelectedId = null; renderItemAnalysis(); });
   head.append(close);
 
   const facts = el('div', 'detail-facts');
-  [['Type', p.type === 'US' ? 'User Story' : p.type], ['Iteration', p.iteration], ['Wave', p.wave],
+  [['Type', typeName(p.type)], ['Iteration', p.iteration], ['Wave', p.wave],
    ['Effort', p.effort === null ? '–' : p.effort + ' SP'],
    ['CT', p.ct === null ? '–' : p.ct + ' days' + (p.ct > sle ? ` (above SLE of ${sle})` : '')],
    ['Status days', p.totalDays], ['Blocked', p.blockedDays + ' days'], ['Flow efficiency', pctText(p.flowEff)]].forEach(([k, v]) => {
     const f = el('span'); f.append(el('b', '', k + ': '), document.createTextNode(v)); facts.append(f);
   });
 
-  // History table: every row of StatusLog for this PBI, sorted by Start.
+  // History table: every row of StatusLog for this item, sorted by Start.
   const table = el('table', 'ia-table');
   table.id = 'iaDetailTable';
   panel.replaceChildren(head, facts, table);
@@ -561,8 +561,8 @@ function renderItemDetail(shown, sle) {
 const CFD_DONE_COLOR = '#9AA9B9';
 
 /**
- * For every day: how many PBIs are in each status.
- * A PBI counts as Done from its Done date (or Close when there is no Done row).
+ * For every day: how many items are in each status.
+ * A item counts as Done from its Done date (or Close when there is no Done row).
  * Days are limited to the chosen weeks.
  */
 function renderCfd(shown, weeks) {
@@ -576,7 +576,7 @@ function renderCfd(shown, weeks) {
   const days = [];
   for (let t = from; t <= to; t += DAY_MS) days.push(t);
 
-  // Status of one PBI on day t (null = not started yet).
+  // Status of one item on day t (null = not started yet).
   const statusOn = (p, t) => {
     if (t >= p.doneDate.getTime()) return DONE;
     const seg = p.segments.find(s => t >= s.start.getTime() && t < s.end.getTime());
@@ -608,7 +608,7 @@ function renderCfd(shown, weeks) {
       interaction: { mode: 'index', intersect: false },
       scales: {
         x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 14, font: { size: 13 } } },
-        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, title: { display: true, text: 'PBIs' } }
+        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, title: { display: true, text: 'Items' } }
       },
       plugins: {
         legend: { reverse: true, labels: { font: { size: 14 } } },
@@ -655,13 +655,13 @@ function renderBlockedPareto(shown) {
     }
   });
 
-  fillSimpleTable('iaParetoTable', ['Reason', 'Blocked days', 'Share', 'Cumulative', 'Times blocked', 'PBIs'],
+  fillSimpleTable('iaParetoTable', ['Reason', 'Blocked days', 'Share', 'Cumulative', 'Times blocked', 'Items'],
     rows.map(r => [r.reason, String(r.days), round(r.share) + '%', round(r.cumulative) + '%', String(r.times), [...r.pbis].join(', ')]));
 
   // Short summary: which reasons cause (about) 80% of the blocked days.
   const top = [];
   for (const r of rows) { top.push(r); if (r.cumulative >= 80) break; }
-  renderSummary('iaParetoSummary', !rows.length ? ['No Blocked time for the selected PBIs.'] : [
+  renderSummary('iaParetoSummary', !rows.length ? ['No Blocked time for the selected items.'] : [
     `${total} blocked day${total === 1 ? '' : 's'} in ${sum(rows.map(r => r.times))} blocking event${sum(rows.map(r => r.times)) === 1 ? '' : 's'}, ${rows.length} different reason${rows.length === 1 ? '' : 's'}.`,
     `The biggest cause is “${rows[0].reason}” with ${rows[0].days} days (${round(rows[0].share)}% of all blocked time).`,
     rows.length > 1

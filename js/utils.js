@@ -11,7 +11,7 @@ const COLORS = {
   teal:  '#34A853',  // green (good)
   yellow:'#E3C53E',  // yellow (watch)
   amber: '#F28C28',  // orange (warning)
-  red:   '#E0395A',  // red (bad / defects)
+  red:   '#E0395A',  // red (bad / bugs)
   slate: '#5B6B7F',
   light: '#9DB4CC',
   ink:   '#000000',  // black: the ✕ of excluded points
@@ -196,9 +196,14 @@ function renderTable(tableId, columns, rows) {
   draw();
 }
 
-/** Coloured label for a work item type. */
+/** Display name of an item type: "US" -> "PBI", "Defect" -> "Bug". */
+function typeName(type) {
+  return type === 'US' ? 'PBI' : type === 'Defect' ? 'Bug' : type;
+}
+
+/** Coloured label for an item type. */
 function typeTag(type) {
-  return el('span', 'tag ' + type, type === 'US' ? 'User Story' : type);
+  return el('span', 'tag ' + type, typeName(type));
 }
 
 /* ---------- Charts (Chart.js) ---------- */

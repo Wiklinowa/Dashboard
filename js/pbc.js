@@ -70,7 +70,7 @@ function renderPbcCycleTime() {
   const series = done.map(i => ({
     label: '#' + i.id,
     value: i.ct,
-    hint: (i.type === 'US' ? 'User Story' : i.type) + ', closed ' + formatDate(i.close)
+    hint: typeName(i.type) + ', closed ' + formatDate(i.close)
   }));
   renderPbcView('pc', series, {
     unit: ' d', unitName: 'days', what: 'item', whatPlural: 'items',

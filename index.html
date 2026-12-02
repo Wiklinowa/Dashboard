@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261202e">
+  <link rel="stylesheet" href="css/style.css?v=20261202f">
 </head>
 <body>
 
@@ -92,13 +92,13 @@
 
       <div class="card" id="dataTableCard" hidden>
         <div class="card-head">
-          <h2>Work items</h2>
+          <h2>Items</h2>
           <div class="inline-controls">
             <input type="search" id="tableSearch" placeholder="Search…">
             <select id="tableType">
               <option value="ALL">All types</option>
-              <option value="US">User Stories</option>
-              <option value="Defect">Defects</option>
+              <option value="US">PBIs</option>
+              <option value="Defect">Bugs</option>
             </select>
           </div>
         </div>
@@ -121,8 +121,8 @@
         <label>Type
           <select id="tpType">
             <option value="ALL">All types</option>
-            <option value="US">User Story</option>
-            <option value="Defect">Defect</option>
+            <option value="US">PBI</option>
+            <option value="Defect">Bug</option>
           </select>
         </label>
         <button class="btn btn-light" id="tpReset">Show all</button>
@@ -130,7 +130,7 @@
       </div>
       <div class="card">
         <h2>Items finished per week</h2>
-        <p class="muted small">Throughput = number of work items closed in a week. Dashed line = average. Brackets under the weeks show which weeks belong to each iteration.</p>
+        <p class="muted small">Throughput = number of items closed in a week. Dashed line = average. Brackets under the weeks show which weeks belong to each iteration.</p>
         <div class="chart-box tall"><canvas id="tpWeekChart"></canvas></div>
       </div>
       <div class="grid-2">
@@ -151,7 +151,7 @@
         <h2>Forecast settings</h2>
         <p class="muted small">
           Monte Carlo replays your real weekly throughput thousands of times in random order
-          to show the range of likely outcomes. Only User Stories are counted – Defects are left out.
+          to show the range of likely outcomes. Only PBIs are counted – Bugs are left out.
         </p>
         <!-- 1) Input data range: which past weeks the simulation learns from -->
         <div class="mc-group">
@@ -176,7 +176,7 @@
             <input type="date" id="mcTarget">
           </label>
           <div class="mc-field mc-backlog">
-            <span>Backlog items <span class="help-dot" title="How many User Stories are still left to do.">?</span></span>
+            <span>Backlog items <span class="help-dot" title="How many PBIs are still left to do.">?</span></span>
             <div class="mc-big" id="mcBacklogValue">20</div>
             <div class="mc-slider-row">
               <input type="range" id="mcBacklogSlider" min="1" max="200" value="20">
@@ -270,8 +270,8 @@
         <label>Type
           <select id="ctType">
             <option value="ALL">All types</option>
-            <option value="US">User Story</option>
-            <option value="Defect">Defect</option>
+            <option value="US">PBI</option>
+            <option value="Defect">Bug</option>
           </select>
         </label>
         <label>Effort
@@ -323,7 +323,7 @@
     <!-- ================= TAB: STORY POINTS vs CYCLE TIME ================= -->
     <section class="panel" id="tab-spct">
       <div class="kpis" id="spKpis"></div>
-      <!-- Filters for this tab only: Iteration and Week (they work together with the Wave filter at the top). Defects are always left out. -->
+      <!-- Filters for this tab only: Iteration and Week (they work together with the Wave filter at the top). Bugs are always left out. -->
       <div class="card filter-bar">
         <div class="filter-field">Iteration
           <details class="multi" id="spIteration"><summary></summary><div class="multi-panel"></div></details>
@@ -337,7 +337,7 @@
       <div class="grid-2">
         <div class="card">
           <h2>Story points vs cycle time</h2>
-          <p class="muted small">Each dot is one User Story. If estimates predicted duration, dots would rise from left to right.</p>
+          <p class="muted small">Each dot is one PBI. If estimates predicted duration, dots would rise from left to right.</p>
           <div class="chart-box"><canvas id="spScatter"></canvas></div>
         </div>
         <div class="card">
@@ -354,7 +354,7 @@
 
     <!-- ================= TAB: DELIVERY (internal id "pbi") ================= -->
     <section class="panel" id="tab-pbi">
-      <p class="muted small">PBI = Product Backlog Item. This tab looks at User Stories (Type “US”).</p>
+      <p class="muted small">PBI = Product Backlog Item (Type “US” in the file). Bugs are left out.</p>
       <div class="kpis" id="pbiKpis"></div>
       <div class="grid-2">
         <div class="card">
@@ -383,16 +383,16 @@
       <div class="kpis" id="bugKpis"></div>
       <div class="grid-2">
         <div class="card">
-          <h2>Defects closed per week</h2>
+          <h2>Bugs closed per week</h2>
           <div class="chart-box"><canvas id="bugWeek"></canvas></div>
         </div>
         <div class="card">
-          <h2>Defects vs User Stories by wave</h2>
+          <h2>Bugs vs PBIs by wave</h2>
           <div class="chart-box"><canvas id="bugWave"></canvas></div>
         </div>
       </div>
       <div class="card">
-        <h2>Defect list</h2>
+        <h2>Bug list</h2>
         <div class="table-wrap"><table id="bugTable"></table></div>
       </div>
     </section>
@@ -419,8 +419,8 @@
           <label>Type
             <select id="ptType">
               <option value="ALL">All types</option>
-              <option value="US">User Story</option>
-              <option value="Defect">Defect</option>
+              <option value="US">PBI</option>
+              <option value="Defect">Bug</option>
             </select>
           </label>
           <button class="btn btn-light" id="ptReset">Show all</button>
@@ -455,8 +455,8 @@
           <label>Type
             <select id="pcType">
               <option value="ALL">All types</option>
-              <option value="US">User Story</option>
-              <option value="Defect">Defect</option>
+              <option value="US">PBI</option>
+              <option value="Defect">Bug</option>
             </select>
           </label>
           <button class="btn btn-light" id="pcReset">Show all</button>
@@ -493,7 +493,7 @@
         <div class="kpis" id="iaKpis"></div>
 
         <!-- 2. Filters (same as on Cycle Time; they work together with the Wave filter at the top).
-             A PBI is shown when it was in progress in at least one of the chosen weeks. -->
+             A item is shown when it was in progress in at least one of the chosen weeks. -->
         <div class="card filter-bar">
           <div class="filter-field">Iteration
             <details class="multi" id="iaIteration"><summary></summary><div class="multi-panel"></div></details>
@@ -504,8 +504,8 @@
           <label>Type
             <select id="iaType">
               <option value="ALL">All types</option>
-              <option value="US">User Story</option>
-              <option value="Defect">Defect</option>
+              <option value="US">item</option>
+              <option value="Defect">Bug</option>
             </select>
           </label>
           <label>Effort
@@ -528,10 +528,10 @@
           <p class="muted" id="iaShareNote"></p>
         </div>
 
-        <!-- 4. PBI timeline (main view) -->
+        <!-- 4. item timeline (main view) -->
         <div class="card">
           <div class="card-head">
-            <h2>PBI timeline</h2>
+            <h2>Item timeline</h2>
             <label class="inline-label">Sort by
               <select id="iaSort">
                 <option value="ct">Cycle time (longest first)</option>
@@ -540,13 +540,13 @@
               </select>
             </label>
           </div>
-          <p class="muted">One lane per PBI. Hover a segment for details, click a PBI to see its full status history.
+          <p class="muted">One lane per item. Hover a segment for details, click a item to see its full status history.
             <span class="sle-key">▲ Above SLE</span> = cycle time above the SLE – the exceptional items to discuss.</p>
           <div class="ia-legend" id="iaLegend"></div>
           <div class="timeline" id="iaTimeline"></div>
         </div>
 
-        <!-- Detail panel for the clicked PBI -->
+        <!-- Detail panel for the clicked item -->
         <div class="card" id="iaDetail" hidden></div>
 
         <!-- Pareto of Blocked reasons -->
@@ -558,10 +558,10 @@
           <div class="exec-summary" id="iaParetoSummary"></div>
         </div>
 
-        <!-- 5. Average days per status per PBI -->
+        <!-- 5. Average days per status per item -->
         <div class="card">
-          <h2>Average days per status per PBI</h2>
-          <p class="muted">Days in each status divided by the number of PBIs in that iteration (iteration of the PBI in the “All” sheet).</p>
+          <h2>Average days per status per item</h2>
+          <p class="muted">Days in each status divided by the number of items in that iteration (iteration of the item in the “All” sheet).</p>
           <div class="chart-box"><canvas id="iaAvgChart"></canvas></div>
           <div class="table-wrap"><table class="ia-table" id="iaAvgTable"></table></div>
         </div>
@@ -569,7 +569,7 @@
         <!-- 6. Cumulative Flow Diagram -->
         <div class="card">
           <h2>Cumulative Flow Diagram</h2>
-          <p class="muted">How many PBIs were in each status on each day (from StatusLog). The bottom band (Done) only grows.
+          <p class="muted">How many items were in each status on each day (from StatusLog). The bottom band (Done) only grows.
             A widening band means work piles up in that status; a flat Done band means nothing was finished.</p>
           <div class="chart-box tall"><canvas id="iaCfdChart"></canvas></div>
         </div>
@@ -592,10 +592,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261202e"></script>
-  <script src="js/data.js?v=20261202e"></script>
-  <script src="js/app.js?v=20261202e"></script>
-  <script src="js/pbc.js?v=20261202e"></script>
-  <script src="js/items.js?v=20261202e"></script>
+  <script src="js/utils.js?v=20261202f"></script>
+  <script src="js/data.js?v=20261202f"></script>
+  <script src="js/app.js?v=20261202f"></script>
+  <script src="js/pbc.js?v=20261202f"></script>
+  <script src="js/items.js?v=20261202f"></script>
 </body>
 </html>
