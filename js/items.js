@@ -238,7 +238,6 @@ function renderItemAnalysis() {
   renderAverageDays(groups);
   renderTimeline(shown, sle);
   renderItemDetail(shown, sle);
-  renderCfd(shown, weeks);
   renderBlockedPareto(shown);
 }
 
@@ -554,68 +553,6 @@ function renderItemDetail(shown, sle) {
       seg ? formatDate(seg.end) + (i === p.history.length - 1 && !p.history.some(h => h.status === DONE) ? ' (Close)' : '') : '–',
       seg ? String(seg.days) : '–', e.reason || '–'];
   }));
-}
-
-/* ---------- 6. Cumulative Flow Diagram ---------- */
-
-const CFD_DONE_COLOR = '#9AA9B9';
-
-/**
- * For every day: how many items are in each status.
- * A item counts as Done from its Done date (or Close when there is no Done row).
- * Days are limited to the chosen weeks.
- */
-function renderCfd(shown, weeks) {
-  const starts = shown.filter(p => p.segments.length).map(p => p.segments[0].start.getTime());
-  if (!starts.length || !weeks.length) { drawChart('iaCfdChart', { type: 'line', data: { labels: [], datasets: [] } }); return; }
-  const ends = shown.map(p => p.doneDate.getTime());
-  const from = Math.max(Math.min(...starts), weeks[0].start.getTime());
-  // +1 day so the last step (e.g. the final Done) is visible
-  const to = Math.min(Math.max(...ends) + DAY_MS, weekEnd(weeks[weeks.length - 1]).getTime());
-
-  const days = [];
-  for (let t = from; t <= to; t += DAY_MS) days.push(t);
-
-  // Status of one item on day t (null = not started yet).
-  const statusOn = (p, t) => {
-    if (t >= p.doneDate.getTime()) return DONE;
-    const seg = p.segments.find(s => t >= s.start.getTime() && t < s.end.getTime());
-    return seg ? seg.status : null;
-  };
-  const counts = days.map(t => {
-    const c = Object.fromEntries([...STATUSES, DONE].map(s => [s, 0]));
-    shown.forEach(p => { const s = statusOn(p, t); if (s) c[s]++; });
-    return c;
-  });
-
-  // Bottom to top: Done, Business Validation, Testing, Blocked, Committed.
-  const bands = [DONE, 'Business Validation', 'Testing', 'Blocked', 'Committed'];
-  drawChart('iaCfdChart', {
-    type: 'line',
-    data: {
-      labels: days.map(t => formatShortDate(new Date(t))),
-      datasets: bands.map((s, i) => {
-        const color = s === DONE ? CFD_DONE_COLOR : STATUS_COLORS[s];
-        return {
-          label: s, data: counts.map(c => c[s]),
-          borderColor: color, backgroundColor: color + 'CC',
-          fill: i === 0 ? 'origin' : '-1', pointRadius: 0, borderWidth: 1, stepped: true
-        };
-      })
-    },
-    options: {
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      scales: {
-        x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 14, font: { size: 13 } } },
-        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, font: { size: 13 } }, title: { display: true, text: 'Items' } }
-      },
-      plugins: {
-        legend: { reverse: true, labels: { font: { size: 14 } } },
-        tooltip: { itemSort: (a, b) => b.datasetIndex - a.datasetIndex }
-      }
-    }
-  });
 }
 
 /* ---------- 7. Pareto of Blocked reasons ---------- */
