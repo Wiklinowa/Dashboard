@@ -903,66 +903,19 @@ function renderMonteCarlo() {
   ].filter(Boolean));
 }
 
-/* ---------- SLE hit rate (Cycle Time tab) ----------
-   Share of finished items whose cycle time was within the SLE (P85 of all items).
-   By definition about 85% of all items hit it; per iteration it shows whether we keep the promise. */
-function renderSleHitRate(done) {
+/** Cycle Time KPI tile: how many items of one type took longer than the team SLE.
+    Red when at least one item is above the SLE, green when none. */
+function sleTile(label, list, typeLabel) {
   const sle = teamSle();
-  document.getElementById('sleInfo').textContent =
-    `Share of finished items with cycle time ≤ SLE of ${sle} days (85th percentile of all items in the file – the same on every tab). ` +
-    'Target: 85%. Uses the filters and excluded points of this tab.';
-  const hit = list => (list.length ? 100 * list.filter(i => i.ct <= sle).length / list.length : null);
-
-  const total = hit(done);
-  const missed = done.filter(i => i.ct > sle);
-  renderKpis('sleKpis', total === null
-    ? [{ label: 'SLE hit rate', value: '–', hint: 'no items', color: 'amber' }]
-    : [
-      { label: 'SLE', value: sle + ' d', hint: 'P85 of all items', color: 'amber' },
-      { label: 'SLE hit rate', value: round(total) + '%', hint: 'target 85%', color: total >= 85 ? 'teal' : 'red' },
-      { label: 'Within SLE', value: done.length - missed.length, hint: 'items', color: 'teal' },
-      { label: 'Above SLE', value: missed.length, hint: missed.length ? 'IDs: ' + missed.map(i => i.id).join(', ') : 'items', color: 'red' }
-    ]);
-
-  const iterations = [...new Set(done.map(i => i.iteration))].sort((a, b) => a - b);
-  const rates = iterations.map(n => { const list = done.filter(i => i.iteration === n); return { n, count: list.length, rate: hit(list) }; });
-  drawChart('sleChart', {
-    type: 'bar',
-    data: {
-      labels: rates.map(r => 'Iteration ' + r.n),
-      datasets: [
-        { label: 'SLE hit rate', data: rates.map(r => round(r.rate)), maxBarThickness: 90,
-          backgroundColor: rates.map(r => (r.rate >= 85 ? COLORS.teal : COLORS.red)) },
-        referenceLine('Target 85%', 85, rates.length, COLORS.amber)
-      ]
-    },
-    options: {
-      scales: { y: { min: 0, max: 110, ticks: { stepSize: 10, callback: v => (v <= 100 ? v + '%' : '') } } }, // 110 = room above 100% bars
-      plugins: {
-        legend: { labels: { filter: l => l.text !== 'SLE hit rate' } },
-        tooltip: { callbacks: { afterLabel: c => c.datasetIndex === 0 ? `${rates[c.dataIndex].count} items finished` : '' } }
-      }
-    }
-  });
-
-  // Short interpretation under the chart
-  if (total === null) { renderSummary('sleSummary', []); return; }
-  const below = rates.filter(r => r.rate < 85);
-  const small = below.filter(r => r.count < 10);
-  const last = rates[rates.length - 1];
-  renderSummary('sleSummary', [
-    `${round(total)}% of the finished items (${done.length - missed.length} of ${done.length}) were done within the SLE of ${sle} days – ` +
-      (total >= 85 ? 'the team keeps its promise overall.' : 'below the 85% target, so the promise is not kept overall.'),
-    below.length
-      ? `Below target: ${below.map(r => `Iteration ${r.n} (${round(r.rate)}%, ${r.count - Math.round(r.rate * r.count / 100)} of ${r.count} items late)`).join(', ')}. ` +
-        'Look at the late items of these iterations – what made them slow (waiting, blockers, size)?'
-      : 'Every iteration reached the 85% target.',
-    `Latest iteration ${last.n}: ${round(last.rate)}% – ${last.rate >= 85 ? 'on target.' : 'below target, worth discussing in the retrospective.'}`,
-    small.length
-      ? `Careful: ${small.length === 1 ? 'this iteration has' : 'these iterations have'} fewer than 10 items, so one late item changes the rate a lot – ` +
-        'treat a single red bar as a reason to talk, not as an alarm.'
-      : ''
-  ].filter(Boolean));
+  if (!list.length) return { label, value: '–', hint: `no ${typeLabel} in the filters` };
+  const above = list.filter(i => i.ct > sle);
+  return {
+    label, value: above.length,
+    hint: `of ${list.length} ${typeLabel} · SLE ${sle} d` + (above.length ? ' · IDs: ' + above.map(i => i.id).join(', ') : ''),
+    color: above.length ? 'red' : 'teal',
+    help: `SLE (Service Level Expectation) = ${sle} days: the 85th percentile of cycle time of all items in the file. ` +
+          'Items above it took longer than the team normally promises – worth discussing.'
+  };
 }
 
 /** Executive summary box: a short list of sentences under a chart (empty list = hide). */
@@ -1022,7 +975,9 @@ function renderCycleTime() {
     { label: '50th percentile',  value: p50 + ' d', hint: 'half of items finish within', color: 'teal' },
     { label: '85th percentile',  value: p85 + ' d', hint: 'typical service level', color: 'amber' },
     { label: '95th percentile',  value: p95 + ' d', color: 'red' },
-    { label: 'Longest',          value: Math.max(...cts) + ' d' }
+    { label: 'Longest',          value: Math.max(...cts) + ' d' },
+    sleTile('PBIs above SLE', done.filter(i => i.type === 'US'), 'PBIs'),
+    sleTile('Bugs above SLE', done.filter(i => i.type === 'Defect'), 'Bugs')
   ] : [{ label: 'All points excluded', value: '–', hint: 'click an X on the scatterplot to bring it back', color: 'amber' }]);
 
   // Scatterplot: x = close date, y = cycle time, one series per type (+ one for excluded items).
@@ -1143,7 +1098,6 @@ function renderCycleTime() {
   ].filter(Boolean);
   renderTable('ctTable', statColumns('Group'), type === 'ALL' ? groups : groups.slice(1));
   renderTailAnalysis(done);
-  renderSleHitRate(done);
 }
 
 /* ---------- Excluding dots on the Cycle Time scatterplot ----------
