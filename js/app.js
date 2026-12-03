@@ -981,6 +981,7 @@ function renderCycleTime() {
   const iterOf = i => iterOfWeek.get(i.week) ?? i.iteration;
   const firstIter = Math.min(...weeks.map(w => w.iteration));
   const aboveByType = {};
+  const sleByType = {};   // SLE per class for the solid SLE line on the scatterplot
   const classRow = (typeKey, name) => {
     const list = hasStats ? done.filter(i => i.type === typeKey) : [];
     const c = list.map(i => i.ct);
@@ -994,6 +995,10 @@ function renderCycleTime() {
       : 'no earlier iterations – P85 of the shown data';
     const above = list.filter(i => i.ct > sle);
     aboveByType[typeKey] = above;
+    // Iterations the SLE was calculated from (earlier iterations, or the shown data when there are none).
+    const used = histIters.length ? histIters : [...new Set(list.map(iterOf))].sort((a, b) => a - b);
+    sleByType[typeKey] = { value: sle,
+      range: used.length > 1 ? `${used[0]}–${used[used.length - 1]}` : String(used[0]) };
     const active = ctHighlight === typeKey;
     return { title: name, collapsible: true, note: `SLE ${sle} d · ${above.length} above SLE`, tiles: [
       { label: `CT 50th – ${name}`, value: percentile(c, 50) + ' d', hint: `${c.length} ${name}` },
@@ -1043,7 +1048,22 @@ function renderCycleTime() {
 
   // Y axis: always leave free space above the highest dot / line (about 15%),
   // rounded up to a "nice" number, so the top line never sits on the chart's edge.
-  const yTop = Math.max(...finished.map(i => i.ct), hasStats ? p95 : 0, 1);
+  // SLE lines (solid, thicker than the dashed percentiles) – only for shown types that have an SLE.
+  const sleLine = (typeKey, label, color) => {
+    const s = sleByType[typeKey];
+    if (!s) return null;
+    return {
+      type: 'line', label: `${label} ${s.value} d (it. ${s.range})`,
+      data: [{ x: xMin, y: s.value }, { x: xMax, y: s.value }],
+      borderColor: color, borderWidth: 4, pointRadius: 0
+    };
+  };
+  const sleLines = [
+    showUS && sleLine('US', 'SLE', '#7B5EA7'),            // purple – PBIs
+    showDefects && sleLine('Defect', 'SLE Bugs', '#C2185B') // magenta – Bugs
+  ].filter(Boolean);
+
+  const yTop = Math.max(...finished.map(i => i.ct), hasStats ? p95 : 0, ...sleLines.map(l => l.data[0].y), 1);
   const yStep = yTop <= 10 ? 2 : yTop <= 30 ? 5 : 10;
   const yMax = Math.ceil((yTop * 1.15 + 1) / yStep) * yStep;
 
@@ -1073,7 +1093,8 @@ function renderCycleTime() {
           pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 8, borderColor: COLORS.ink, borderWidth: 3, pointHoverBorderWidth: 3 },
         hasStats && pLine('50th', p50, COLORS.teal),
         hasStats && pLine('85th', p85, COLORS.amber),
-        hasStats && pLine('95th', p95, COLORS.red)
+        hasStats && pLine('95th', p95, COLORS.red),
+        ...sleLines
       ].filter(Boolean) // drop the hidden series
     },
     options: {
