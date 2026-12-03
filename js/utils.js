@@ -125,24 +125,37 @@ function el(tag, className, text) {
  *   color: '' (blue, neutral), 'teal' (green, good), 'amber' (orange, warning), 'yellow', 'red' (bad)
  *   help:  optional text shown when hovering the "?" in the corner
  */
-/** Tiles in rows with a small title each (like the Data tab): rows = [{ title, tiles }]. */
+/**
+ * Tiles in rows with a small title each (like the Data tab): rows = [{ title, tiles, collapsible, note }].
+ * A "collapsible" row is folded by default (click its title to open it); open rows stay open after a redraw.
+ */
 function renderKpiRows(containerId, rows) {
   const box = document.getElementById(containerId);
+  const key = row => containerId + '-' + row.title.replace(/\W+/g, '');
+  const wasOpen = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.key));
   box.replaceChildren(...rows.map(row => {
     const grid = el('div', 'kpis sum-row');
-    grid.id = containerId + '-' + row.title.replace(/\W+/g, '');
-    const wrap = el('div', 'sum-group');
-    wrap.append(el('div', 'sum-title', row.title), grid);
+    grid.id = key(row);
+    if (!row.collapsible) {
+      const wrap = el('div', 'sum-group');
+      wrap.append(el('div', 'sum-title', row.title), grid);
+      return wrap;
+    }
+    const wrap = el('details', 'sum-group fold');
+    wrap.dataset.key = key(row);
+    wrap.open = wasOpen.has(key(row));
+    wrap.append(el('summary', 'sum-title', row.title + (row.note ? ' · ' + row.note : '')), grid);
     return wrap;
   }));
-  rows.forEach(row => renderKpis(containerId + '-' + row.title.replace(/\W+/g, ''), row.tiles));
+  rows.forEach(row => renderKpis(key(row), row.tiles));
 }
 
 function renderKpis(containerId, tiles) {
   const box = document.getElementById(containerId);
   box.replaceChildren();
   tiles.forEach(t => {
-    const tile = el('div', 'kpi ' + (t.color || ''));
+    const tile = el('div', 'kpi ' + (t.color || '') + (t.onClick ? ' clickable' : '') + (t.active ? ' active' : ''));
+    if (t.onClick) { tile.addEventListener('click', t.onClick); tile.title = t.clickTitle || ''; }
     if (t.help) { const q = el('span', 'help', '?'); q.title = t.help; tile.append(q); }
     tile.append(el('div', 'label', t.label), el('div', 'value', t.value));
     if (t.hint) tile.append(el('div', 'hint', t.hint));

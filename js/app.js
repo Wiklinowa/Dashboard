@@ -925,6 +925,8 @@ const isExcluded = item => state.ctExcluded.has(String(item.id));
 
 // Redraw without animation (used after excluding/restoring a dot, so the other dots stay still).
 let ctQuiet = false;
+// Type whose items above the SLE are highlighted on the scatterplot ('US', 'Defect' or null).
+let ctHighlight = null;
 function renderCycleTimeQuietly() {
   ctQuiet = true;
   try { renderCycleTime(); } finally { ctQuiet = false; }
@@ -955,23 +957,40 @@ function renderCycleTime() {
   const p85 = hasStats ? percentile(cts, 85) : null;
   const p95 = hasStats ? percentile(cts, 95) : null;
 
-  // Tiles in three rows (same naming as the Data tab): all items, then PBIs and Bugs separately.
-  // Each class gets its own SLE = 85th percentile of that class (filters + excluded points apply).
-  const classRow = (title, typeKey, name) => {
-    const list = cts.length ? done.filter(i => i.type === typeKey) : [];
+  // ---- Tiles: "All items" on top; PBIs and Bugs in folded rows below ----
+  // SLE per class = 85th percentile of that class in the iterations BEFORE the first chosen one
+  // (e.g. Iteration 5 is measured against iterations 1–4, never against itself).
+  // When there is no earlier iteration (e.g. Iteration 1 or "All iterations"), the shown data is used.
+  const all = filtered();
+  const iterOfWeek = new Map(all.weeks.map(w => [w.name, w.iteration]));
+  const iterOf = i => iterOfWeek.get(i.week) ?? i.iteration;
+  const firstIter = Math.min(...weeks.map(w => w.iteration));
+  const aboveByType = {};
+  const classRow = (typeKey, name) => {
+    const list = hasStats ? done.filter(i => i.type === typeKey) : [];
     const c = list.map(i => i.ct);
-    if (!c.length) return { title, tiles: [{ label: `CT 50th – ${name}`, value: '–', hint: `no ${name} in the filters` }] };
-    const sle = percentile(c, 85);
+    if (!c.length) return { title: name, collapsible: true, note: 'none in the filters',
+      tiles: [{ label: `CT 50th – ${name}`, value: '–', hint: `no ${name} in the filters` }] };
+    const history = all.items.filter(i => i.type === typeKey && i.ct !== null && i.close && !isExcluded(i) && iterOf(i) < firstIter);
+    const sle = history.length ? percentile(history.map(i => i.ct), 85) : percentile(c, 85);
+    const histIters = [...new Set(history.map(iterOf))].sort((a, b) => a - b);
+    const source = history.length
+      ? `P85 of ${name} in iteration${histIters.length > 1 ? `s ${histIters[0]}–${histIters[histIters.length - 1]}` : ' ' + histIters[0]}`
+      : 'no earlier iterations – P85 of the shown data';
     const above = list.filter(i => i.ct > sle);
-    return { title, tiles: [
+    aboveByType[typeKey] = above;
+    const active = ctHighlight === typeKey;
+    return { title: name, collapsible: true, note: `SLE ${sle} d · ${above.length} above SLE`, tiles: [
       { label: `CT 50th – ${name}`, value: percentile(c, 50) + ' d', hint: `${c.length} ${name}`, color: 'teal' },
-      { label: `CT 85th – ${name}`, value: sle + ' d', hint: `SLE for ${name}`, color: 'amber' },
+      { label: `CT 85th – ${name}`, value: percentile(c, 85) + ' d', hint: 'of the shown data', color: 'amber' },
       { label: `CT 95th – ${name}`, value: percentile(c, 95) + ' d', color: 'red' },
+      { label: `SLE – ${name}`, value: sle + ' d', hint: source },
       { label: `${name} above SLE`, value: above.length,
-        hint: `of ${list.length} ${name} · SLE ${sle} d` + (above.length ? ' · IDs: ' + above.map(i => i.id).join(', ') : ''),
-        color: above.length ? 'red' : 'teal',
-        help: `SLE (Service Level Expectation) for ${name} = ${sle} days: the 85th percentile of cycle time of the ${name} ` +
-              'in the current filters. Items above it took longer than usual for their class – worth discussing.' }
+        hint: `of ${list.length} ${name} · ` + (active ? 'shown in red on the scatterplot – click to hide' : 'click to show on the scatterplot'),
+        color: above.length ? 'red' : 'teal', active,
+        onClick: () => { ctHighlight = active ? null : typeKey; renderCycleTimeQuietly(); },
+        help: `SLE (Service Level Expectation) for ${name} = ${sle} days (${source}). ` +
+              'Items above it took longer than the team normally promises for this class – worth discussing.' }
     ] };
   };
   renderKpiRows('ctKpis', hasStats ? [
@@ -982,9 +1001,10 @@ function renderCycleTime() {
       { label: 'CT 95th – All',  value: p95 + ' d', color: 'red' },
       { label: 'Longest – All',  value: Math.max(...cts) + ' d' }
     ] },
-    showUS && classRow('PBIs', 'US', 'PBIs'),
-    showDefects && classRow('Bugs', 'Defect', 'Bugs')
+    showUS && classRow('US', 'PBIs'),
+    showDefects && classRow('Defect', 'Bugs')
   ].filter(Boolean) : [{ title: 'Cycle time', tiles: [{ label: 'All points excluded', value: '–', hint: 'click an X on the scatterplot to bring it back', color: 'amber' }] }]);
+  const highlighted = (ctHighlight && aboveByType[ctHighlight]) || [];
 
   // Scatterplot: x = close date, y = cycle time, one series per type (+ one for excluded items).
   const toPoint = i => ({ x: i.close.getTime(), y: i.ct, id: i.id });
@@ -1026,8 +1046,13 @@ function renderCycleTime() {
     plugins: [yBands],
     data: {
       datasets: [
-        showUS && { label: 'PBIs', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue, pointRadius: 5 },
-        showDefects && { label: 'Bugs', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red, pointRadius: 5, pointStyle: 'triangle' },
+        // Highlighted items above the SLE: big red dots with a dark ring, drawn on top of everything.
+        highlighted.length && { label: 'Above SLE', data: highlighted.map(toPoint), order: -1,
+          pointStyle: ctHighlight === 'Defect' ? 'triangle' : 'circle', pointRadius: 10, pointHoverRadius: 12,
+          backgroundColor: COLORS.red, borderColor: '#6B0A1F', borderWidth: 3 },
+        // While highlighting, the other dots are faded so the red ones stand out at first glance.
+        showUS && { label: 'PBIs', data: done.filter(i => i.type === 'US').map(toPoint), backgroundColor: COLORS.blue + (highlighted.length ? '55' : ''), pointRadius: 5 },
+        showDefects && { label: 'Bugs', data: done.filter(i => i.type === 'Defect').map(toPoint), backgroundColor: COLORS.red + (highlighted.length ? '55' : ''), pointRadius: 5, pointStyle: 'triangle' },
         // Excluded items: a thick black X ("crossRot" is Chart.js' name for an X shape)
         excluded.length && { label: 'Excluded', data: excluded.map(toPoint), excluded: true,
           pointStyle: 'crossRot', pointRadius: 7, pointHoverRadius: 8, borderColor: COLORS.ink, borderWidth: 3, pointHoverBorderWidth: 3 },

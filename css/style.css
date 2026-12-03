@@ -470,3 +470,13 @@ td.num, th.num { text-align: right; }
 .mc-plan .plan-risk.high { border-left-color: var(--lk-red); }
 .mc-plan .risk-pct { font-size: 26px; font-weight: 700; color: var(--ink); }
 .ct-kpis { margin-bottom: 18px; }
+
+/* Folded tile rows (Cycle Time: PBIs / Bugs) – click the title to open */
+details.fold > summary.sum-title { cursor: pointer; list-style: none; padding: 6px 0; text-transform: none; font-size: 13px; }
+details.fold > summary.sum-title::-webkit-details-marker { display: none; }
+details.fold > summary.sum-title::before { content: '▸ '; }
+details.fold[open] > summary.sum-title::before { content: '▾ '; }
+/* Clickable tile (e.g. "PBIs above SLE"): white ring when its items are highlighted */
+.kpi.clickable { cursor: pointer; transition: transform .1s; }
+.kpi.clickable:hover { transform: translateY(-2px); }
+.kpi.active { outline: 3px solid var(--ink); outline-offset: 2px; }
