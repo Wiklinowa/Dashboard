@@ -138,7 +138,6 @@ const RENDERERS = {
   montecarlo: renderMonteCarlo,
   cycletime:  renderCycleTime,
   spct:       renderStoryPoints,
-  pbi:        renderPbi,
   bugs:       renderBugs,
   items:      () => renderItemAnalysis(),  // in js/items.js
   pbc:        () => renderPbc()   // in js/pbc.js
@@ -1328,58 +1327,6 @@ function renderStoryPoints() {
 
   renderTable('spTable', statColumns('Story points'),
     sizes.map(s => ({ name: s + ' SP', sort: s, list: ctFor(s) })));
-}
-
-/* =========================================================
-   TAB: DELIVERY – PBIs: velocity and size
-   ========================================================= */
-function renderPbi() {
-  const { weeks, items } = filtered();
-  const pbis = items.filter(i => i.type === 'US');
-  const points = pbis.map(i => i.effort || 0);
-  const iterations = iterationsOf(weeks);
-  const spPerIter = iterations.map(n => sum(pbis.filter(i => i.iteration === n).map(i => i.effort || 0)));
-
-  renderKpis('pbiKpis', [
-    { label: 'PBIs delivered',      value: pbis.length },
-    { label: 'Story points',        value: sum(points) },
-    { label: 'Avg size',            value: round(mean(pbis.filter(i => i.effort !== null).map(i => i.effort))) + ' SP' },
-    { label: 'Avg velocity',        value: round(mean(spPerIter)) + ' SP', hint: 'per iteration' },
-    { label: 'Median cycle time',   value: median(pbis.map(i => i.ct).filter(v => v !== null)) + ' d' }
-  ]);
-
-  // Velocity: story points (bars) + number of PBIs (line, right axis)
-  const avgVelocity = mean(spPerIter);
-  drawChart('pbiVelocity', {
-    type: 'bar',
-    data: {
-      labels: iterations.map(i => 'Iteration ' + i),
-      datasets: [
-        { label: 'Story points', data: spPerIter, backgroundColor: COLORS.blue, yAxisID: 'y' },
-        { type: 'line', label: 'PBIs', data: iterations.map(n => pbis.filter(i => i.iteration === n).length),
-          borderColor: COLORS.teal, backgroundColor: COLORS.teal, yAxisID: 'y2', tension: 0.2, order: -1 },
-        { ...referenceLine('Avg velocity (' + round(avgVelocity) + ')', avgVelocity, iterations.length, COLORS.amber), yAxisID: 'y' }
-      ]
-    },
-    options: {
-      scales: {
-        y:  { beginAtZero: true, title: { display: true, text: 'Story points' } },
-        y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'PBIs' } }
-      }
-    }
-  });
-
-  // How many stories of each size
-  const sizes = [...new Set(pbis.filter(i => i.effort !== null).map(i => i.effort))].sort((a, b) => a - b);
-  const labels = sizes.map(s => s + ' SP');
-  const counts = sizes.map(s => pbis.filter(i => i.effort === s).length);
-  const unestimated = pbis.filter(i => i.effort === null).length;
-  if (unestimated) { labels.push('No estimate'); counts.push(unestimated); }
-  drawChart('pbiSize', {
-    type: 'bar',
-    data: { labels, datasets: [{ label: 'PBIs', data: counts, backgroundColor: COLORS.teal }] },
-    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-  });
 }
 
 /* =========================================================

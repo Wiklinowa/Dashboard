@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203i">
+  <link rel="stylesheet" href="css/style.css?v=20261203j">
 </head>
 <body>
 
@@ -51,7 +51,6 @@
     <button class="tab" data-tab="items">PBI analysis</button>
     <button class="tab" data-tab="montecarlo">Monte Carlo</button>
     <button class="tab" data-tab="pbc">PBC</button>
-    <button class="tab" data-tab="pbi">Delivery</button>
     <button class="tab" data-tab="bugs">Bugs</button>
   </nav>
 
@@ -346,22 +345,6 @@
       </div>
     </section>
 
-    <!-- ================= TAB: DELIVERY (internal id "pbi") ================= -->
-    <section class="panel" id="tab-pbi">
-      <p class="muted small">PBI = Product Backlog Item (Type “US” in the file). Bugs are left out.</p>
-      <div class="kpis" id="pbiKpis"></div>
-      <div class="grid-2">
-        <div class="card">
-          <h2>Velocity – story points per iteration</h2>
-          <div class="chart-box"><canvas id="pbiVelocity"></canvas></div>
-        </div>
-        <div class="card">
-          <h2>Story size distribution</h2>
-          <div class="chart-box"><canvas id="pbiSize"></canvas></div>
-        </div>
-      </div>
-    </section>
-
     <!-- ================= TAB: BUGS ================= -->
     <section class="panel" id="tab-bugs">
       <div class="kpis" id="bugKpis"></div>
@@ -562,10 +545,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261203i"></script>
-  <script src="js/data.js?v=20261203i"></script>
-  <script src="js/app.js?v=20261203i"></script>
-  <script src="js/pbc.js?v=20261203i"></script>
-  <script src="js/items.js?v=20261203i"></script>
+  <script src="js/utils.js?v=20261203j"></script>
+  <script src="js/data.js?v=20261203j"></script>
+  <script src="js/app.js?v=20261203j"></script>
+  <script src="js/pbc.js?v=20261203j"></script>
+  <script src="js/items.js?v=20261203j"></script>
 </body>
 </html>
