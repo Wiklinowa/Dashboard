@@ -72,6 +72,8 @@ async function loadFile(file) {
   try {
     state.data = await readExcelFile(file);
     state.ctExcluded.clear();
+    // A new file always starts with the newest iteration in the Iteration summary.
+    document.getElementById('sumIteration').replaceChildren();
     if (!state.data.items.length) throw new Error('No items (rows with an ID) were found.');
 
     msg.className = 'message ok';
@@ -248,7 +250,8 @@ function renderIterationSummary() {
 
   // Default = the latest iteration.
   const select = document.getElementById('sumIteration');
-  const wanted = iterations.includes(Number(select.value)) ? select.value : String(iterations[iterations.length - 1]);
+  // (An empty list has value "" – that must not be read as "Iteration 0".)
+  const wanted = select.value !== '' && iterations.includes(Number(select.value)) ? select.value : String(iterations[iterations.length - 1]);
   select.replaceChildren(...iterations.map(n => { const o = el('option', '', 'Iteration ' + n); o.value = String(n); return o; }));
   select.value = wanted;
 
