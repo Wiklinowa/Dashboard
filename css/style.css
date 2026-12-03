@@ -397,6 +397,8 @@ td.num, th.num { text-align: right; }
 .sum-group { margin-bottom: 12px; }
 .sum-title { font-size: 12px; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
 .sum-row { grid-template-columns: repeat(6, 1fr); margin-bottom: 0; }
+/* Cycle Time tiles: every row uses the full width (5 tiles = 5 equal columns) */
+.ct-kpis .sum-row { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 @media (max-width: 1100px) { .sum-row { grid-template-columns: repeat(3, 1fr); } }
 .sum-kpis .value { font-size: 28px; }
 /* Change vs the previous iteration – white text; the tile colour already shows good (green) / bad (red). */

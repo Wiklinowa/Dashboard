@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203b">
+  <link rel="stylesheet" href="css/style.css?v=20261203c">
 </head>
 <body>
 
@@ -87,6 +87,8 @@
         <p class="muted small" id="sumInfo"></p>
         <div class="sum-kpis" id="sumKpis"></div>
         <p class="muted small">Arrows compare with the previous iteration: <b class="txt-green">green tile = better</b>, <b class="txt-red">red tile = worse</b>.
+          Blue tile = information only. % time Blocked and Flow efficiency are coloured by fixed thresholds
+          (Blocked: &lt; 5% green, 5–15% yellow, &gt; 15% red · Flow efficiency: &gt; 40% green, 15–40% yellow, &lt; 15% red).
           The Wave filter at the top applies.</p>
       </div>
 
@@ -577,10 +579,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261203b"></script>
-  <script src="js/data.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261203b"></script>
-  <script src="js/pbc.js?v=20261203b"></script>
-  <script src="js/items.js?v=20261203b"></script>
+  <script src="js/utils.js?v=20261203c"></script>
+  <script src="js/data.js?v=20261203c"></script>
+  <script src="js/app.js?v=20261203c"></script>
+  <script src="js/pbc.js?v=20261203c"></script>
+  <script src="js/items.js?v=20261203c"></script>
 </body>
 </html>

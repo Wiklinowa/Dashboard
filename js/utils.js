@@ -150,6 +150,15 @@ function renderKpiRows(containerId, rows) {
   rows.forEach(row => renderKpis(key(row), row.tiles));
 }
 
+/* Tile colours always mean the same thing:
+   blue (no colour) = just information, green = good, yellow/orange = worth a look, red = a problem. */
+
+/** % time Blocked: < 5% green (incidents), 5–15% yellow (look at the causes), > 15% red (systemic problem). */
+function blockedColor(pct) { return pct === null || pct === undefined ? '' : pct < 5 ? 'teal' : pct <= 15 ? 'yellow' : 'red'; }
+
+/** Flow efficiency: > 40% green, 15–40% yellow, < 15% red. */
+function flowColor(pct) { return pct === null || pct === undefined ? '' : pct > 40 ? 'teal' : pct >= 15 ? 'yellow' : 'red'; }
+
 function renderKpis(containerId, tiles) {
   const box = document.getElementById(containerId);
   box.replaceChildren();

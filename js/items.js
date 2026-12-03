@@ -246,16 +246,19 @@ function renderItemKpis(shown, sle) {
   const cts = shown.map(p => p.ct).filter(v => v !== null);
   const totalDays = sum(shown.map(p => p.totalDays));
   const blocked = sum(shown.map(p => p.blockedDays));
+  const blockedPct = totalDays ? round(100 * blocked / totalDays) : null;
+  const flow = flowEfficiency(Object.fromEntries(STATUSES.map(s => [s, sum(shown.map(p => p.days[s]))])), totalDays);
   renderKpis('iaKpis', [
     { label: 'Items', value: shown.length, hint: 'with a status history' },
-    { label: 'Median CT', value: cts.length ? median(cts) + ' d' : '–', hint: 'cycle time, 50%', color: 'teal' },
-    { label: 'SLE (P85)', value: sle + ' d', hint: '85% of all items finish within', color: 'amber' },
+    { label: 'Median CT', value: cts.length ? median(cts) + ' d' : '–', hint: 'cycle time, 50%' },
+    { label: 'SLE (P85)', value: sle + ' d', hint: '85% of all items finish within' },
     { label: 'Total days', value: totalDays, hint: 'sum of all status days' },
-    { label: '% time Blocked', value: totalDays ? round(100 * blocked / totalDays) + '%' : '–',
-      hint: blocked + ' blocked days', color: 'red' },
-    { label: 'Flow efficiency', value: pctText(flowEfficiency(
-        Object.fromEntries(STATUSES.map(s => [s, sum(shown.map(p => p.days[s]))])), totalDays)),
-      hint: 'active days (Committed + Testing)', color: 'teal' }
+    { label: '% time Blocked', value: blockedPct === null ? '–' : blockedPct + '%',
+      hint: blocked + ' blocked days', color: blockedColor(blockedPct),
+      help: 'Below 5% = blockers are incidents (green); 5–15% = worth looking at the causes (yellow); above 15% = blockers are a systemic problem (red).' },
+    { label: 'Flow efficiency', value: pctText(flow),
+      hint: 'active days (Committed + Testing)', color: flowColor(flow),
+      help: 'Above 40% = good (green); 15–40% = typical, room to improve (yellow); below 15% = items mostly wait (red).' }
   ]);
 }
 

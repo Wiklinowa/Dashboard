@@ -116,12 +116,12 @@ function renderPbcView(prefix, series, opts) {
   const lowHint = v => v < 0 ? `formula gives ${round(v, 1)} → 0` : '';
 
   renderKpis(prefix + 'Kpis', [
-    { label: 'UNPL',     value: fmt(st.unpl), hint: 'upper limit (+3σ)', color: 'red' },
-    { label: 'LNPL',     value: fmt(atLeast0(st.lnpl)), hint: lowHint(st.lnpl) || 'lower limit (−3σ)', color: 'red' },
-    { label: '+2 sigma', value: fmt(st.average + 2 * st.sigma), color: 'amber' },
-    { label: '+1 sigma', value: fmt(st.average + st.sigma), color: 'teal' },
-    { label: '−1 sigma', value: fmt(atLeast0(st.average - st.sigma)), hint: lowHint(st.average - st.sigma), color: 'teal' },
-    { label: '−2 sigma', value: fmt(atLeast0(st.average - 2 * st.sigma)), hint: lowHint(st.average - 2 * st.sigma), color: 'amber' },
+    { label: 'UNPL',     value: fmt(st.unpl), hint: 'upper limit (+3σ)' },
+    { label: 'LNPL',     value: fmt(atLeast0(st.lnpl)), hint: lowHint(st.lnpl) || 'lower limit (−3σ)' },
+    { label: '+2 sigma', value: fmt(st.average + 2 * st.sigma) },
+    { label: '+1 sigma', value: fmt(st.average + st.sigma) },
+    { label: '−1 sigma', value: fmt(atLeast0(st.average - st.sigma)), hint: lowHint(st.average - st.sigma) },
+    { label: '−2 sigma', value: fmt(atLeast0(st.average - 2 * st.sigma)), hint: lowHint(st.average - 2 * st.sigma) },
     { label: 'Average',  value: fmt(st.average), hint: `of ${values.length} ${opts.whatPlural}` },
     { label: 'Average mR', value: fmt(st.mrAverage), hint: 'URL = ' + fmt(st.url) }
   ]);

@@ -165,7 +165,7 @@ function renderData() {
   renderKpis('dataKpis', [
     { label: 'Items',   value: items.length },
     { label: 'PBIs', value: items.filter(i => i.type === 'US').length },
-    { label: 'Bugs',      value: items.filter(i => i.type === 'Defect').length, color: 'red' },
+    { label: 'Bugs',      value: items.filter(i => i.type === 'Defect').length },
     { label: 'Weeks',        value: weeks.length, hint: `${iterationsOf(weeks).length} iterations · ${wavesOf(weeks).length} waves` },
     { label: 'Period',       value: first ? formatShortDate(first) + ' – ' + formatShortDate(last) : '–', hint: 'first to last close date' }
   ]);
@@ -275,8 +275,10 @@ function renderIterationSummary() {
       const better = diff === 0 || t.higherIsBetter === null ? null : (diff > 0) === t.higherIsBetter;
       const text = diff === 0 ? '= no change' : `${diff > 0 ? '↑' : '↓'} ${Math.abs(diff)}${t.unit || ''} (was ${t.fmt(old)})`;
       tile.append(el('div', 'delta ' + (better === null ? 'same' : better ? 'good' : 'bad'), text));
-      if (better !== null) tile.classList.add(better ? 'teal' : 'red');
+      if (t.key === 'blocked' || t.key === 'flow') { const c = (t.key === 'blocked' ? blockedColor : flowColor)(value); if (c) tile.classList.add(c); }
+      else if (better !== null) tile.classList.add(better ? 'teal' : 'red');
     } else {
+      if (value !== null && (t.key === 'blocked' || t.key === 'flow')) { const c = (t.key === 'blocked' ? blockedColor : flowColor)(value); if (c) tile.classList.add(c); }
       tile.append(el('div', 'delta same', value === null ? (t.key === 'blocked' || t.key === 'flow' ? 'no StatusLog data for this iteration' : 'no items') : before ? 'no data for the previous iteration' : '\u00a0'));
     }
     return tile;
@@ -543,8 +545,8 @@ function renderThroughput() {
   renderKpis('tpKpis', [
     { label: 'Average per week', value: round(avg), hint: typeName + ' closed' },
     { label: 'Median per week',  value: median(totals) },
-    { label: 'Best week',        value: Math.max(...totals), color: 'teal' },
-    { label: 'Weeks with zero',  value: totals.filter(t => t === 0).length, color: 'amber' },
+    { label: 'Best week',        value: Math.max(...totals) },
+    { label: 'Weeks with zero',  value: totals.filter(t => t === 0).length, color: totals.some(t => t === 0) ? 'amber' : 'teal' },
     { label: 'Total finished',   value: sum(totals) }
   ]);
 
@@ -981,9 +983,9 @@ function renderCycleTime() {
     aboveByType[typeKey] = above;
     const active = ctHighlight === typeKey;
     return { title: name, collapsible: true, note: `SLE ${sle} d · ${above.length} above SLE`, tiles: [
-      { label: `CT 50th – ${name}`, value: percentile(c, 50) + ' d', hint: `${c.length} ${name}`, color: 'teal' },
-      { label: `CT 85th – ${name}`, value: percentile(c, 85) + ' d', hint: 'of the shown data', color: 'amber' },
-      { label: `CT 95th – ${name}`, value: percentile(c, 95) + ' d', color: 'red' },
+      { label: `CT 50th – ${name}`, value: percentile(c, 50) + ' d', hint: `${c.length} ${name}` },
+      { label: `CT 85th – ${name}`, value: percentile(c, 85) + ' d', hint: 'of the shown data' },
+      { label: `CT 95th – ${name}`, value: percentile(c, 95) + ' d' },
       { label: `SLE – ${name}`, value: sle + ' d', hint: source },
       { label: `${name} above SLE`, value: above.length,
         hint: `of ${list.length} ${name} · ` + (active ? 'shown in red on the scatterplot – click to hide' : 'click to show on the scatterplot'),
@@ -996,9 +998,9 @@ function renderCycleTime() {
   renderKpiRows('ctKpis', hasStats ? [
     { title: 'All items', tiles: [
       { label: 'Average – All',  value: round(mean(cts)) + ' d' },
-      { label: 'CT 50th – All',  value: p50 + ' d', hint: 'half of items finish within', color: 'teal' },
-      { label: 'CT 85th – All',  value: p85 + ' d', hint: 'typical service level', color: 'amber' },
-      { label: 'CT 95th – All',  value: p95 + ' d', color: 'red' },
+      { label: 'CT 50th – All',  value: p50 + ' d', hint: 'half of items finish within' },
+      { label: 'CT 85th – All',  value: p85 + ' d', hint: 'typical service level' },
+      { label: 'CT 95th – All',  value: p95 + ' d' },
       { label: 'Longest – All',  value: Math.max(...cts) + ' d' }
     ] },
     showUS && classRow('US', 'PBIs'),
@@ -1211,8 +1213,8 @@ function renderTailAnalysis(done) {
 
   const fat = all.ratio > TAIL_LIMIT;
   renderKpis('tailKpis', [
-    { label: '50th percentile', value: all.p50 + ' d', hint: 'typical item', color: 'teal' },
-    { label: '98th percentile', value: all.p98 + ' d', hint: 'almost the slowest item', color: 'red' },
+    { label: '50th percentile', value: all.p50 + ' d', hint: 'typical item' },
+    { label: '98th percentile', value: all.p98 + ' d', hint: 'almost the slowest item' },
     { label: 'Tail ratio (P98 ÷ P50)', value: round(all.ratio, 2), hint: 'limit ' + TAIL_LIMIT, color: fat ? 'red' : 'teal' },
     { label: 'Tail', value: fat ? 'Fat' : 'Thin', hint: fat ? 'unpredictable' : 'predictable', color: fat ? 'red' : 'teal' }
   ]);
@@ -1340,7 +1342,7 @@ function renderPbi() {
     { label: 'Story points',        value: sum(points) },
     { label: 'Avg size',            value: round(mean(pbis.filter(i => i.effort !== null).map(i => i.effort))) + ' SP' },
     { label: 'Avg velocity',        value: round(mean(spPerIter)) + ' SP', hint: 'per iteration' },
-    { label: 'Median cycle time',   value: median(pbis.map(i => i.ct).filter(v => v !== null)) + ' d', color: 'amber' }
+    { label: 'Median cycle time',   value: median(pbis.map(i => i.ct).filter(v => v !== null)) + ' d' }
   ]);
 
   // Velocity: story points (bars) + number of PBIs (line, right axis)
@@ -1412,9 +1414,9 @@ function renderBugs() {
   const usCt  = items.filter(i => i.type === 'US').map(i => i.ct).filter(v => v !== null);
 
   renderKpis('bugKpis', [
-    { label: 'Bugs closed',     value: bugs.length, color: 'red' },
+    { label: 'Bugs closed',     value: bugs.length },
     { label: 'Bug share',       value: (items.length ? Math.round(bugs.length / items.length * 100) : 0) + '%', hint: 'of all finished items' },
-    { label: 'Median bug CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', color: 'amber', hint: 'PBIs: ' + median(usCt) + ' d' },
+    { label: 'Median bug CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', hint: 'PBIs: ' + median(usCt) + ' d' },
     { label: '85th % bug CT',   value: (bugCt.length ? percentile(bugCt, 85) : '–') + ' d' },
     { label: 'Weeks with bugs', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length }
   ]);
