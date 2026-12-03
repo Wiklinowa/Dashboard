@@ -903,21 +903,6 @@ function renderMonteCarlo() {
   ].filter(Boolean));
 }
 
-/** Cycle Time KPI tile: how many items of one type took longer than the team SLE.
-    Red when at least one item is above the SLE, green when none. */
-function sleTile(label, list, typeLabel) {
-  const sle = teamSle();
-  if (!list.length) return { label, value: '–', hint: `no ${typeLabel} in the filters` };
-  const above = list.filter(i => i.ct > sle);
-  return {
-    label, value: above.length,
-    hint: `of ${list.length} ${typeLabel} · SLE ${sle} d` + (above.length ? ' · IDs: ' + above.map(i => i.id).join(', ') : ''),
-    color: above.length ? 'red' : 'teal',
-    help: `SLE (Service Level Expectation) = ${sle} days: the 85th percentile of cycle time of all items in the file. ` +
-          'Items above it took longer than the team normally promises – worth discussing.'
-  };
-}
-
 /** Executive summary box: a short list of sentences under a chart (empty list = hide). */
 function renderSummary(id, sentences) {
   const box = document.getElementById(id);
@@ -956,7 +941,7 @@ function renderCycleTime() {
 
   // Nothing left after filtering (e.g. no defects in the chosen week): clear the tab and say so.
   if (!finished.length) {
-    renderKpis('ctKpis', [{ label: 'No finished items', value: '–', hint: 'for the selected filters', color: 'amber' }]);
+    renderKpiRows('ctKpis', [{ title: 'Cycle time', tiles: [{ label: 'No finished items', value: '–', hint: 'for the selected filters', color: 'amber' }] }]);
     ['ctScatter', 'ctHist', 'ctIter'].forEach(id => drawChart(id, { type: 'bar', data: { labels: [], datasets: [] } }));
     renderTable('ctTable', statColumns('Group'), []);
     renderTailAnalysis([]);
@@ -970,15 +955,36 @@ function renderCycleTime() {
   const p85 = hasStats ? percentile(cts, 85) : null;
   const p95 = hasStats ? percentile(cts, 95) : null;
 
-  renderKpis('ctKpis', hasStats ? [
-    { label: 'Average',          value: round(mean(cts)) + ' d' },
-    { label: '50th percentile',  value: p50 + ' d', hint: 'half of items finish within', color: 'teal' },
-    { label: '85th percentile',  value: p85 + ' d', hint: 'typical service level', color: 'amber' },
-    { label: '95th percentile',  value: p95 + ' d', color: 'red' },
-    { label: 'Longest',          value: Math.max(...cts) + ' d' },
-    sleTile('PBIs above SLE', done.filter(i => i.type === 'US'), 'PBIs'),
-    sleTile('Bugs above SLE', done.filter(i => i.type === 'Defect'), 'Bugs')
-  ] : [{ label: 'All points excluded', value: '–', hint: 'click an X on the scatterplot to bring it back', color: 'amber' }]);
+  // Tiles in three rows (same naming as the Data tab): all items, then PBIs and Bugs separately.
+  // Each class gets its own SLE = 85th percentile of that class (filters + excluded points apply).
+  const classRow = (title, typeKey, name) => {
+    const list = cts.length ? done.filter(i => i.type === typeKey) : [];
+    const c = list.map(i => i.ct);
+    if (!c.length) return { title, tiles: [{ label: `CT 50th – ${name}`, value: '–', hint: `no ${name} in the filters` }] };
+    const sle = percentile(c, 85);
+    const above = list.filter(i => i.ct > sle);
+    return { title, tiles: [
+      { label: `CT 50th – ${name}`, value: percentile(c, 50) + ' d', hint: `${c.length} ${name}`, color: 'teal' },
+      { label: `CT 85th – ${name}`, value: sle + ' d', hint: `SLE for ${name}`, color: 'amber' },
+      { label: `CT 95th – ${name}`, value: percentile(c, 95) + ' d', color: 'red' },
+      { label: `${name} above SLE`, value: above.length,
+        hint: `of ${list.length} ${name} · SLE ${sle} d` + (above.length ? ' · IDs: ' + above.map(i => i.id).join(', ') : ''),
+        color: above.length ? 'red' : 'teal',
+        help: `SLE (Service Level Expectation) for ${name} = ${sle} days: the 85th percentile of cycle time of the ${name} ` +
+              'in the current filters. Items above it took longer than usual for their class – worth discussing.' }
+    ] };
+  };
+  renderKpiRows('ctKpis', hasStats ? [
+    { title: 'All items', tiles: [
+      { label: 'Average – All',  value: round(mean(cts)) + ' d' },
+      { label: 'CT 50th – All',  value: p50 + ' d', hint: 'half of items finish within', color: 'teal' },
+      { label: 'CT 85th – All',  value: p85 + ' d', hint: 'typical service level', color: 'amber' },
+      { label: 'CT 95th – All',  value: p95 + ' d', color: 'red' },
+      { label: 'Longest – All',  value: Math.max(...cts) + ' d' }
+    ] },
+    showUS && classRow('PBIs', 'US', 'PBIs'),
+    showDefects && classRow('Bugs', 'Defect', 'Bugs')
+  ].filter(Boolean) : [{ title: 'Cycle time', tiles: [{ label: 'All points excluded', value: '–', hint: 'click an X on the scatterplot to bring it back', color: 'amber' }] }]);
 
   // Scatterplot: x = close date, y = cycle time, one series per type (+ one for excluded items).
   const toPoint = i => ({ x: i.close.getTime(), y: i.ct, id: i.id });

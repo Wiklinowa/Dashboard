@@ -125,6 +125,19 @@ function el(tag, className, text) {
  *   color: '' (blue, neutral), 'teal' (green, good), 'amber' (orange, warning), 'yellow', 'red' (bad)
  *   help:  optional text shown when hovering the "?" in the corner
  */
+/** Tiles in rows with a small title each (like the Data tab): rows = [{ title, tiles }]. */
+function renderKpiRows(containerId, rows) {
+  const box = document.getElementById(containerId);
+  box.replaceChildren(...rows.map(row => {
+    const grid = el('div', 'kpis sum-row');
+    grid.id = containerId + '-' + row.title.replace(/\W+/g, '');
+    const wrap = el('div', 'sum-group');
+    wrap.append(el('div', 'sum-title', row.title), grid);
+    return wrap;
+  }));
+  rows.forEach(row => renderKpis(containerId + '-' + row.title.replace(/\W+/g, ''), row.tiles));
+}
+
 function renderKpis(containerId, tiles) {
   const box = document.getElementById(containerId);
   box.replaceChildren();

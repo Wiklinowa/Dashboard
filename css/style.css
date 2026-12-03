@@ -469,3 +469,4 @@ td.num, th.num { text-align: right; }
 .mc-plan .plan-risk.moderate { border-left-color: var(--lk-orange); }
 .mc-plan .plan-risk.high { border-left-color: var(--lk-red); }
 .mc-plan .risk-pct { font-size: 26px; font-weight: 700; color: var(--ink); }
+.ct-kpis { margin-bottom: 18px; }
