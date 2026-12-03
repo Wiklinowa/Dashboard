@@ -46,7 +46,7 @@ function wavesOf(weeks) {
 
 /* ---------- 2. Loading a file ---------- */
 const fileInput = document.getElementById('fileInput');
-const dropzone  = document.getElementById('dropzone');
+const dropzone  = document.getElementById('loadCard');   // the whole card accepts a dropped file
 
 fileInput.addEventListener('change', () => {
   if (fileInput.files[0]) loadFile(fileInput.files[0]);
@@ -77,12 +77,16 @@ async function loadFile(file) {
     if (!state.data.items.length) throw new Error('No items (rows with an ID) were found.');
 
     msg.className = 'message ok';
-    msg.textContent = `✓ Loaded ${state.data.items.length} items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}"` +
+    msg.textContent = `✓ ${file.name}: loaded ${state.data.items.length} items across ${state.data.weeks.length} weeks from sheet "${state.data.sheetName}"` +
       (state.data.statusLog ? ` and ${state.data.statusLog.length} status entries from "StatusLog".` : '.');
 
     const badge = document.getElementById('fileBadge');
     badge.textContent = file.name;
     badge.classList.add('loaded');
+
+    // Shrink the load card to one thin bar so it does not dominate the page.
+    document.getElementById('loadSummary').textContent = msg.textContent;
+    showLoadCard(true);
 
     // Fill the Wave filter with the waves found in the file.
     const waveSelect = document.getElementById('waveFilter');
@@ -101,8 +105,15 @@ async function loadFile(file) {
     state.data = null;
     msg.className = 'message error';
     msg.textContent = '✗ ' + err.message;
+    showLoadCard(false);   // show the big drop zone again, with the error
     console.error(err);
   }
+}
+
+/** compact = true: only the thin "file loaded" bar; false: the big drop zone. */
+function showLoadCard(compact) {
+  document.getElementById('loadFull').hidden = compact;
+  document.getElementById('loadCompact').hidden = !compact;
 }
 
 document.getElementById('waveFilter').addEventListener('change', e => {

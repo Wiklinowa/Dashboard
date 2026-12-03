@@ -248,6 +248,13 @@ select, input[type="number"], input[type="search"], input[type="date"] {
 .dropzone:hover, .dropzone.dragover { border-color: var(--blue); background: var(--hover); }
 .dropzone input { display: none; }
 .dropzone-icon { font-size: 30px; color: var(--blue); }
+#loadCard.dragover { outline: 2px dashed var(--blue); outline-offset: -2px; }
+
+/* Thin bar shown after a file is loaded */
+#loadCard:has(#loadCompact:not([hidden])) { padding-top: 10px; padding-bottom: 10px; }
+.load-compact { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.load-compact .message { margin: 0; flex: 1; font-size: 13px; }
+.load-compact .btn { cursor: pointer; padding: 6px 14px; font-size: 13px; }
 
 .message { margin: 10px 0 0; font-weight: 600; }
 .message.ok { color: var(--teal); }

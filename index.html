@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203j">
+  <link rel="stylesheet" href="css/style.css?v=20261203k">
 </head>
 <body>
 
@@ -58,7 +58,10 @@
 
     <!-- ================= TAB: DATA ================= -->
     <section class="panel active" id="tab-data">
-      <div class="card">
+      <!-- File loading. Before a file is loaded: the big drop zone.
+           After loading: only one thin bar (the big part is hidden by JS). -->
+      <div class="card" id="loadCard">
+       <div id="loadFull">
         <h2>Load your Excel file</h2>
         <p class="muted">
           🔒 The file is read <strong>only inside your browser</strong>. Nothing is uploaded or saved —
@@ -71,6 +74,12 @@
           <span class="muted small">Expected columns: Wave, Iteration, Week, Week start, Week end, Type, ID, Open, Close, CT, Effort</span>
         </label>
         <p id="loadMessage" class="message"></p>
+       </div>
+        <div class="load-compact" id="loadCompact" hidden>
+          <span class="message ok" id="loadSummary"></span>
+          <span class="muted small">🔒 Read only in your browser</span>
+          <label class="btn btn-light" for="fileInput">Change file</label>
+        </div>
       </div>
 
       <div class="kpis" id="dataKpis"></div>
@@ -545,10 +554,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261203j"></script>
-  <script src="js/data.js?v=20261203j"></script>
-  <script src="js/app.js?v=20261203j"></script>
-  <script src="js/pbc.js?v=20261203j"></script>
-  <script src="js/items.js?v=20261203j"></script>
+  <script src="js/utils.js?v=20261203k"></script>
+  <script src="js/data.js?v=20261203k"></script>
+  <script src="js/app.js?v=20261203k"></script>
+  <script src="js/pbc.js?v=20261203k"></script>
+  <script src="js/items.js?v=20261203k"></script>
 </body>
 </html>
