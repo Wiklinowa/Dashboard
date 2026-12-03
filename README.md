@@ -19,7 +19,7 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **PBI analysis** | PBIs only (Bugs are never included). Time spent per status (Committed, Blocked, Testing, Business Validation) from the `StatusLog` sheet: KPIs, filters like Cycle Time, status share per week (days split by calendar week, with iteration brackets), a Gantt-style PBI timeline with items above the SLE (P85) highlighted, a detail panel per PBI, average days per status per iteration, flow efficiency (active = Committed + Testing; waiting = Blocked + Business Validation), a Pareto of Blocked reasons and data quality warnings |
 | **Monte Carlo** | Forecasts from a chosen **start date**: four big tiles (P50 / P85 / P95 finish dates for the remaining items and how many items are done by the **target date** or in N weeks), a "Recommended planning date" box (P85) and the risk of missing the target date (≥85% low, 50–85% moderate, <50% high). User Stories only – Defects are left out |
 | **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
-| **Delivery** | User Stories: velocity, story-size mix, delivery by wave, longest-running items |
+| **Delivery** | PBIs: velocity and story-size mix |
 | **Bugs** | Defect count, share, cycle time and list |
 
 ## Expected Excel layout

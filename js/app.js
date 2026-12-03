@@ -1331,7 +1331,7 @@ function renderStoryPoints() {
 }
 
 /* =========================================================
-   TAB: PBI ANALYSIS – PBIs: velocity, size, waves
+   TAB: DELIVERY – PBIs: velocity and size
    ========================================================= */
 function renderPbi() {
   const { weeks, items } = filtered();
@@ -1380,31 +1380,6 @@ function renderPbi() {
     data: { labels, datasets: [{ label: 'PBIs', data: counts, backgroundColor: COLORS.teal }] },
     options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
   });
-
-  // By wave: PBIs and story points
-  const waves = wavesOf(weeks);
-  drawChart('pbiWave', {
-    type: 'bar',
-    data: {
-      labels: waves,
-      datasets: [
-        { label: 'PBIs',         data: waves.map(w => pbis.filter(i => i.wave === w).length), backgroundColor: COLORS.navy },
-        { label: 'Story points', data: waves.map(w => sum(pbis.filter(i => i.wave === w).map(i => i.effort || 0))), backgroundColor: COLORS.light }
-      ]
-    },
-    options: { scales: { y: { beginAtZero: true } } }
-  });
-
-  // Top 10 by cycle time
-  const top = [...pbis].filter(i => i.ct !== null).sort((a, b) => b.ct - a.ct).slice(0, 10);
-  renderTable('pbiTop', [
-    { label: 'ID',     value: r => r.id, num: true, sortValue: r => Number(r.id) },
-    { label: 'Wave',   value: r => r.wave },
-    { label: 'Open',   value: r => formatDate(r.open),  sortValue: r => r.open },
-    { label: 'Close',  value: r => formatDate(r.close), sortValue: r => r.close },
-    { label: 'Days',   value: r => r.ct, num: true },
-    { label: 'SP',     value: r => r.effort ?? '–', num: true, sortValue: r => r.effort ?? -1 }
-  ], top);
 }
 
 /* =========================================================
