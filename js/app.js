@@ -192,7 +192,7 @@ function iterationNumbers(n, weeks, items) {
   const weekCount = weeks.filter(w => w.iteration === n).length;
   const sle = teamSle();
 
-  // Blocked % and flow efficiency come from the StatusLog sheet (Item analysis), if there is one.
+  // Blocked % and flow efficiency come from the StatusLog sheet (PBI analysis tab), if there is one.
   let blocked = null, flow = null;
   if (state.data.statusLog && typeof buildItemAnalysis === 'function') {
     const pbis = buildItemAnalysis().pbis.filter(p => p.iteration === n && (state.wave === 'ALL' || p.wave === state.wave));

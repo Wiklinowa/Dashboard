@@ -24,7 +24,7 @@ const COLUMN_NAMES = {
   title:     ['title', 'name', 'summary']   // optional
 };
 
-/** Columns of the optional "StatusLog" sheet (used by the Item analysis tab). */
+/** Columns of the optional "StatusLog" sheet (used by the PBI analysis tab). */
 const STATUS_LOG_COLUMNS = {
   id:     ['id'],
   status: ['status', 'state'],

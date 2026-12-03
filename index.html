@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203e">
+  <link rel="stylesheet" href="css/style.css?v=20261203f">
 </head>
 <body>
 
@@ -48,7 +48,7 @@
     <button class="tab" data-tab="throughput">Throughput</button>
     <button class="tab" data-tab="cycletime">Cycle Time</button>
     <button class="tab" data-tab="spct">SPs vs CT</button>
-    <button class="tab" data-tab="items">Item analysis</button>
+    <button class="tab" data-tab="items">PBI analysis</button>
     <button class="tab" data-tab="montecarlo">Monte Carlo</button>
     <button class="tab" data-tab="pbc">PBC</button>
     <button class="tab" data-tab="pbi">Delivery</button>
@@ -487,7 +487,7 @@
         <div class="kpis" id="iaKpis"></div>
 
         <!-- 2. Filters (same as on Cycle Time; they work together with the Wave filter at the top).
-             A item is shown when it was in progress in at least one of the chosen weeks. -->
+             Only PBIs (Bugs are never analysed here). A PBI is shown when it was in progress in at least one of the chosen weeks. -->
         <div class="card filter-bar">
           <div class="filter-field">Iteration
             <details class="multi" id="iaIteration"><summary></summary><div class="multi-panel"></div></details>
@@ -495,13 +495,6 @@
           <div class="filter-field">Week
             <details class="multi" id="iaWeek"><summary></summary><div class="multi-panel"></div></details>
           </div>
-          <label>Type
-            <select id="iaType">
-              <option value="ALL">All types</option>
-              <option value="US">PBI</option>
-              <option value="Defect">Bug</option>
-            </select>
-          </label>
           <label>Effort
             <select id="iaEffort"></select>
           </label>
@@ -522,10 +515,10 @@
           <p class="muted" id="iaShareNote"></p>
         </div>
 
-        <!-- 4. item timeline (main view) -->
+        <!-- 4. PBI timeline (main view) -->
         <div class="card">
           <div class="card-head">
-            <h2>Item timeline</h2>
+            <h2>PBI timeline</h2>
             <label class="inline-label">Sort by
               <select id="iaSort">
                 <option value="ct">Cycle time (longest first)</option>
@@ -534,13 +527,13 @@
               </select>
             </label>
           </div>
-          <p class="muted">One lane per item. Hover a segment for details, click a item to see its full status history.
-            <span class="sle-key">▲ Above SLE</span> = cycle time above the SLE – the exceptional items to discuss.</p>
+          <p class="muted">One lane per PBI. Hover a segment for details, click a PBI to see its full status history.
+            <span class="sle-key">▲ Above SLE</span> = cycle time above the SLE – the exceptional PBIs to discuss.</p>
           <div class="ia-legend" id="iaLegend"></div>
           <div class="timeline" id="iaTimeline"></div>
         </div>
 
-        <!-- Detail panel for the clicked item -->
+        <!-- Detail panel for the clicked PBI -->
         <div class="card" id="iaDetail" hidden></div>
 
         <!-- Pareto of Blocked reasons -->
@@ -552,10 +545,10 @@
           <div class="exec-summary" id="iaParetoSummary"></div>
         </div>
 
-        <!-- 5. Average days per status per item -->
+        <!-- 5. Average days per status per PBI -->
         <div class="card">
-          <h2>Average days per status per item</h2>
-          <p class="muted">Days in each status divided by the number of items in that iteration (iteration of the item in the “All” sheet).</p>
+          <h2>Average days per status per PBI</h2>
+          <p class="muted">Days in each status divided by the number of PBIs in that iteration (iteration of the PBI in the “All” sheet).</p>
           <div class="chart-box"><canvas id="iaAvgChart"></canvas></div>
           <div class="table-wrap"><table class="ia-table" id="iaAvgTable"></table></div>
         </div>
@@ -579,10 +572,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261203e"></script>
-  <script src="js/data.js?v=20261203e"></script>
-  <script src="js/app.js?v=20261203e"></script>
-  <script src="js/pbc.js?v=20261203e"></script>
-  <script src="js/items.js?v=20261203e"></script>
+  <script src="js/utils.js?v=20261203f"></script>
+  <script src="js/data.js?v=20261203f"></script>
+  <script src="js/app.js?v=20261203f"></script>
+  <script src="js/pbc.js?v=20261203f"></script>
+  <script src="js/items.js?v=20261203f"></script>
 </body>
 </html>
