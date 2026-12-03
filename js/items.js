@@ -174,24 +174,19 @@ document.getElementById('iaSort').addEventListener('change', () => renderItemAna
 const weekEnd = w => w.end || addDays(w.start, 6);
 
 /**
- * items left after the Wave filter and this page's filter bar.
- * A item is kept when it was in progress in at least one chosen week.
+ * PBIs left after the Wave filter and this page's filter bar.
+ * A PBI belongs to the Iteration and Week of its row in the "All" sheet
+ * (the week it was closed), exactly like on the other tabs.
  * Returns { weeks, pbis }.
  */
 function itemAnalysisSelection(pbis) {
-  // Fills the Iteration / Week / Effort lists and gives the chosen weeks.
-  const { weeks } = filterBarSelection('ia');
-  const effort = document.getElementById('iaEffort').value;
-
-  const inWeeks = p => p.segments.length && weeks.some(w =>
-    p.segments[0].start <= weekEnd(w) && p.doneDate >= w.start);
+  // Fills the Iteration / Week / Effort lists and gives the chosen weeks and the items in them.
+  const { weeks, items } = filterBarSelection('ia');
+  const chosenIds = new Set(items.filter(i => i.type === 'US').map(i => String(i.id)));   // PBIs only – Bugs are never analysed here
 
   return {
     weeks,
-    pbis: pbis.filter(p =>
-      (state.wave === 'ALL' || p.wave === state.wave) && inWeeks(p) &&
-      p.type === 'US' &&   // PBIs only – Bugs are never analysed here
-      (effort === 'ALL' || (effort === 'NONE' ? p.effort === null : String(p.effort) === effort)))
+    pbis: pbis.filter(p => chosenIds.has(String(p.id)) && (state.wave === 'ALL' || p.wave === state.wave))
   };
 }
 
