@@ -9,10 +9,12 @@
    - StatusLog is sorted by ID, then Start.
    - Days in a status = Start of the next row − Start of this row (calendar days).
      The last status ends at the "Done" row, or at Close from "All" when there is no Done row.
+     The Done day itself counts as a day of the last status, just like CT counts it
+     (CT = Done − Committed + 1), so the status days of a PBI add up to its CT.
    - All segments of the same status are added up per item.
    - Cycle time = CT from "All". A warning is shown when it differs from
      (Done − first Committed + 1).
-   - SLE = 85th percentile of CT of all PBIs in the file (filters do not change it).
+   - SLE = 85th percentile of CT of the PBIs selected with the filters (e.g. one iteration).
    ========================================================= */
 
 /* ---------- Statuses and their colours (the same everywhere on this page) ---------- */
@@ -43,7 +45,7 @@ function normaliseStatus(name) {
 /* ---------- 1. Build one record per item + the data quality warnings ---------- */
 
 /**
- * Returns { pbis: [...], warnings: [...], sle }.
+ * Returns { pbis: [...], warnings: [...] }.
  * Each item = { id, title, type, wave, iteration, effort, ct, close,
  *              segments: [{ status, start, end, days, reason }],
  *              days: { status: total }, totalDays, blockedDays, reason, doneDate, history }
@@ -119,11 +121,14 @@ function buildItemAnalysis() {
     const endDate = doneIndex >= 0 ? rows[doneIndex].start : item.close;
 
     // Segments: each row lasts until the next row (or until the end date).
+    // The last segment also gets the Done day (countTo = the day after), so the days add up to CT.
     const segments = working.map((e, i) => {
-      const end = i + 1 < working.length ? working[i + 1].start : endDate;
+      const isLast = i === working.length - 1;
+      const end = isLast ? endDate : working[i + 1].start;
+      const countTo = end && isLast ? addDays(end, 1) : end;
       return {
-        status: e.status, start: e.start, end: end || e.start,
-        days: end ? Math.max(0, daysBetween(e.start, end)) : 0,
+        status: e.status, start: e.start, end: end || e.start, countTo: countTo || e.start,
+        days: countTo ? Math.max(0, daysBetween(e.start, countTo)) : 0,
         reason: e.reason
       };
     });
@@ -158,10 +163,7 @@ function buildItemAnalysis() {
     });
   });
 
-  // SLE = 85th percentile of CT over all PBIs of the dataset (with or without StatusLog).
-  const sle = percentile(state.data.items.filter(i => i.type === 'US').map(i => i.ct).filter(v => v !== null && Number.isFinite(v)), 85);
-
-  itemAnalysisCache = { data: state.data, pbis, warnings, sle };
+  itemAnalysisCache = { data: state.data, pbis, warnings };
   return itemAnalysisCache;
 }
 
@@ -199,7 +201,7 @@ function statusDaysPerWeek(weeks, pbis) {
     const days = Object.fromEntries(STATUSES.map(s => [s, 0]));
     const from = w.start.getTime(), to = weekEnd(w).getTime();
     pbis.forEach(p => p.segments.forEach(s => {
-      for (let t = s.start.getTime(); t < s.end.getTime(); t += DAY_MS) {
+      for (let t = s.start.getTime(); t < s.countTo.getTime(); t += DAY_MS) {
         if (t >= from && t <= to) days[s.status]++;
       }
     }));
@@ -217,8 +219,10 @@ function renderItemAnalysis() {
   document.getElementById('iaPage').hidden = !hasLog;
   if (!hasLog) return;
 
-  const { pbis, warnings, sle } = buildItemAnalysis();
+  const { pbis, warnings } = buildItemAnalysis();
   const { weeks, pbis: shown } = itemAnalysisSelection(pbis);
+  // SLE = 85th percentile of CT of the PBIs selected with the filters (e.g. the chosen iteration).
+  const sle = percentile(shown.map(p => p.ct).filter(v => v !== null && Number.isFinite(v)), 85);
 
   renderItemKpis(shown, sle);
   renderItemWarnings(warnings);
@@ -250,8 +254,8 @@ function renderItemKpis(shown, sle) {
   renderKpis('iaKpis', [
     { label: 'PBIs', value: shown.length, hint: 'with a status history' },
     { label: 'Median CT', value: cts.length ? median(cts) + ' d' : '–', hint: 'cycle time, 50%' },
-    { label: 'SLE (P85)', value: sle + ' d', hint: '85% of all PBIs finish within' },
-    { label: 'Total days', value: totalDays, hint: 'sum of all status days' },
+    { label: 'SLE (P85)', value: sle + ' d', hint: '85% of the selected PBIs finish within' },
+    { label: 'Total days', value: totalDays, hint: 'sum of status days (= sum of CT)' },
     { label: '% time Blocked', value: blockedPct === null ? '–' : blockedPct + '%',
       hint: blocked + ' blocked days', color: blockedColor(blockedPct),
       help: 'Below 5% = blockers are incidents (green); 5–15% = worth looking at the causes (yellow); above 15% = blockers are a systemic problem (red).' },
@@ -352,7 +356,7 @@ function renderShareNote(shown) {
   const allWeeks = filtered().weeks;
   let outside = 0;
   shown.forEach(p => p.segments.forEach(s => {
-    for (let t = s.start.getTime(); t < s.end.getTime(); t += DAY_MS) {
+    for (let t = s.start.getTime(); t < s.countTo.getTime(); t += DAY_MS) {
       if (!allWeeks.some(w => t >= w.start.getTime() && t <= weekEnd(w).getTime())) outside++;
     }
   }));
