@@ -149,7 +149,6 @@ const RENDERERS = {
   montecarlo: renderMonteCarlo,
   cycletime:  renderCycleTime,
   spct:       renderStoryPoints,
-  bugs:       renderBugs,
   items:      () => renderItemAnalysis(),  // in js/items.js
   pbc:        () => renderPbc()   // in js/pbc.js
 };
@@ -546,6 +545,51 @@ function iterationGroups(weeks) {
   return groups;
 }
 
+// Bar segment clicked on the Throughput charts: { chart: 'week' | 'iteration', key, type } or null.
+// It filters the item table under the charts. Clicking the same segment again clears it.
+let tpPick = null;
+document.getElementById('tpPickClear').addEventListener('click', () => { tpPick = null; renderThroughput(); });
+
+/** Chart options shared by both Throughput bar charts: the share tooltip and click-to-filter. */
+function tpBarOptions(chartName, keys, totals) {
+  return {
+    // Hovering one colour shows both lines of that bar: "PBIs: 16 of 22 (73%)" / "Bugs: 6 of 22 (27%)".
+    interaction: { mode: 'index', intersect: true },
+    onClick: (event, elements, chart) => {
+      // Take only the coloured part exactly under the mouse (not the whole bar).
+      const hit = chart.getElementsAtEventForMode(event, 'point', { intersect: true }, false)
+        .find(e => chart.data.datasets[e.datasetIndex].typeKey);
+      if (!hit) return;
+      const pick = { chart: chartName, key: keys[hit.index], type: chart.data.datasets[hit.datasetIndex].typeKey };
+      const same = tpPick && tpPick.chart === pick.chart && tpPick.key === pick.key && tpPick.type === pick.type;
+      tpPick = same ? null : pick;
+      // Redraw after Chart.js has finished handling this click (redrawing inside it breaks the chart).
+      setTimeout(() => {
+        renderThroughput();
+        document.getElementById('tpTable').closest('.card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 0);
+    },
+    onHover: (event, elements) => { event.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
+    plugins: {
+      tooltip: {
+        filter: item => !!item.dataset.typeKey,   // no line for the average
+        callbacks: {
+          label: c => {
+            const total = totals[c.dataIndex];
+            return `${c.dataset.label}: ${c.raw} of ${total} (${total ? Math.round(100 * c.raw / total) : 0}%)`;
+          }
+        }
+      }
+    }
+  };
+}
+
+/** Bar colours: when a segment is picked, all other segments are faded so the choice is easy to see. */
+function tpBarColors(chartName, keys, typeKey, color) {
+  if (!tpPick || tpPick.chart !== chartName) return color;
+  return keys.map(k => (k === tpPick.key && typeKey === tpPick.type ? color : color + '40'));
+}
+
 function renderThroughput() {
   const { weeks, items, type } = filterBarSelection('tp');
   const typeName = type === 'US' ? 'PBIs' : type === 'Defect' ? 'Bugs' : 'items';
@@ -564,6 +608,13 @@ function renderThroughput() {
   ]);
 
   const labels = tp.map(t => t.week.name);
+  const iterations = iterationsOf(weeks);
+
+  // Forget a picked segment that is no longer on the charts (other filters, other file).
+  if (tpPick && !((tpPick.chart === 'week' ? labels : iterations).includes(tpPick.key) &&
+                  (type === 'ALL' || type === tpPick.type))) tpPick = null;
+
+  const weekOptions = tpBarOptions('week', labels, totals);
 
   // Weekly stacked bars + average line + iteration brackets under the week labels
   drawChart('tpWeekChart', {
@@ -571,13 +622,14 @@ function renderThroughput() {
     data: {
       labels,
       datasets: [
-        showUS && { label: 'PBIs', data: tp.map(t => t.us), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
-        showDefects && { label: 'Bugs',      data: tp.map(t => t.defects), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 },
+        showUS && { label: 'PBIs', typeKey: 'US', data: tp.map(t => t.us), backgroundColor: tpBarColors('week', labels, 'US', COLORS.blue), stack: 's', maxBarThickness: 90 },
+        showDefects && { label: 'Bugs', typeKey: 'Defect', data: tp.map(t => t.defects), backgroundColor: tpBarColors('week', labels, 'Defect', COLORS.red), stack: 's', maxBarThickness: 90 },
         referenceLine('Average ' + typeName + ' (' + round(avg) + ')', avg, labels.length, COLORS.amber)
       ].filter(Boolean) // drop the hidden series
     },
     plugins: [iterationBrackets, barTotals],
     options: {
+      ...weekOptions,
       layout: { padding: { bottom: 34 } }, // room for the brackets
       scales: {
         x: { ticks: { maxRotation: 0, autoSkip: false } },
@@ -586,7 +638,9 @@ function renderThroughput() {
       plugins: {
         iterationBrackets: { groups: iterationGroups(weeks) },
         tooltip: {
+          ...weekOptions.plugins.tooltip,
           callbacks: {
+            ...weekOptions.plugins.tooltip.callbacks,
             afterTitle: ctx => {
               const w = tp[ctx[0].dataIndex].week;
               return 'Iteration ' + w.iteration + ' · ' + formatDate(w.start) + ' – ' + formatDate(w.end);
@@ -598,18 +652,19 @@ function renderThroughput() {
   });
 
   // Per iteration
-  const iterations = iterationsOf(weeks);
+  const perIter = t => iterations.map(n => items.filter(i => i.iteration === n && (t === 'ALL' || i.type === t)).length);
   drawChart('tpIterChart', {
     type: 'bar',
     data: {
       labels: iterations.map(i => 'Iteration ' + i),
       datasets: [
-        showUS && { label: 'PBIs', data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'US').length), backgroundColor: COLORS.blue, stack: 's', maxBarThickness: 90 },
-        showDefects && { label: 'Bugs',      data: iterations.map(n => items.filter(i => i.iteration === n && i.type === 'Defect').length), backgroundColor: COLORS.red, stack: 's', maxBarThickness: 90 }
+        showUS && { label: 'PBIs', typeKey: 'US', data: perIter('US'), backgroundColor: tpBarColors('iteration', iterations, 'US', COLORS.blue), stack: 's', maxBarThickness: 90 },
+        showDefects && { label: 'Bugs', typeKey: 'Defect', data: perIter('Defect'), backgroundColor: tpBarColors('iteration', iterations, 'Defect', COLORS.red), stack: 's', maxBarThickness: 90 }
       ].filter(Boolean)
     },
     plugins: [barTotals],
     options: {
+      ...tpBarOptions('iteration', iterations, perIter(type)),
       scales: { y: { beginAtZero: true, grace: '12%', ticks: { precision: 0 } } } // grace = headroom for the total boxes
     }
   });
@@ -631,6 +686,30 @@ function renderThroughput() {
     },
     options: { scales: { y: { beginAtZero: true } } }
   });
+
+  renderThroughputTable(items);
+}
+
+/** Item list under the Throughput charts – all items of the filters, or only the clicked bar segment. */
+function renderThroughputTable(items) {
+  const rows = !tpPick ? items : items.filter(i => i.type === tpPick.type &&
+    (tpPick.chart === 'week' ? i.week === tpPick.key : i.iteration === tpPick.key));
+  document.getElementById('tpPickClear').hidden = !tpPick;
+  document.getElementById('tpPickNote').textContent = tpPick
+    ? `Showing ${rows.length} ${tpPick.type === 'US' ? 'PBIs' : 'Bugs'} closed in ` +
+      (tpPick.chart === 'week' ? tpPick.key : 'Iteration ' + tpPick.key) + ' – click the same bar segment again (or the button) to show all items.'
+    : `${rows.length} items. Click a coloured part of a bar (per week or per iteration) to show only those items.`;
+
+  renderTable('tpTable', [
+    { label: 'Iteration',  value: r => r.iteration, num: true },
+    { label: 'Week',       value: r => r.week, sortValue: r => r.weekStart },
+    { label: 'ID',         value: r => r.id, num: true, sortValue: r => Number(r.id) },
+    { label: 'Type',       value: r => r.type, render: r => typeTag(r.type) },
+    { label: 'Open',       value: r => formatDate(r.open),  sortValue: r => r.open },
+    { label: 'Close',      value: r => formatDate(r.close), sortValue: r => r.close },
+    { label: 'Cycle time (days)', value: r => r.ct, num: true },
+    { label: 'Story points',      value: r => r.effort ?? '–', num: true, sortValue: r => r.effort ?? -1 }
+  ], rows);
 }
 
 /* =========================================================
@@ -1359,81 +1438,6 @@ function renderStoryPoints() {
 
   renderTable('spTable', statColumns('Story points'),
     sizes.map(s => ({ name: s + ' SP', sort: s, list: ctFor(s) })));
-}
-
-/* =========================================================
-   TAB: BUGS – bug volume, share and speed
-   ========================================================= */
-function renderBugs() {
-  const { weeks, items } = filtered();
-  const bugs = items.filter(i => i.type === 'Defect');
-  const bugCt = bugs.map(i => i.ct).filter(v => v !== null);
-  const usCt  = items.filter(i => i.type === 'US').map(i => i.ct).filter(v => v !== null);
-
-  renderKpis('bugKpis', [
-    { label: 'Bugs closed',     value: bugs.length },
-    { label: 'Bug share',       value: (items.length ? Math.round(bugs.length / items.length * 100) : 0) + '%', hint: 'of all finished items' },
-    { label: 'Median bug CT',   value: (bugCt.length ? median(bugCt) : '–') + ' d', hint: 'PBIs: ' + median(usCt) + ' d' },
-    { label: '85th % bug CT',   value: (bugCt.length ? percentile(bugCt, 85) : '–') + ' d' },
-    { label: 'Weeks with bugs', value: new Set(bugs.map(b => b.week)).size + ' / ' + weeks.length }
-  ]);
-
-  const tp = weeklyThroughput(weeks, items);
-  drawChart('bugWeek', {
-    type: 'bar',
-    data: {
-      labels: tp.map(t => t.week.name),
-      datasets: [{ label: 'Bugs', data: tp.map(t => t.defects), backgroundColor: COLORS.red }]
-    },
-    plugins: [iterationBrackets], // brackets under the weeks, like on Throughput
-    options: {
-      layout: { padding: { bottom: 34 } }, // room for the brackets
-      plugins: { legend: { display: false }, iterationBrackets: { groups: iterationGroups(weeks) } },
-      scales: {
-        // Short labels ("W5" instead of "Week 5") so they fit in the half-width card; the tooltip shows the full name.
-        x: { ticks: { maxRotation: 0, autoSkip: false, callback(v) { return String(this.getLabelForValue(v)).replace(/^Week\s*/i, 'W'); } } },
-        y: { beginAtZero: true, ticks: { precision: 0 } }
-      }
-    }
-  });
-
-  // Per wave: stacked US vs defects; tooltip shows the defect percentage.
-  const waves = wavesOf(weeks);
-  const usPerWave  = waves.map(w => items.filter(i => i.wave === w && i.type === 'US').length);
-  const bugPerWave = waves.map(w => bugs.filter(i => i.wave === w).length);
-  drawChart('bugWave', {
-    type: 'bar',
-    data: {
-      labels: waves,
-      datasets: [
-        { label: 'PBIs', data: usPerWave,  backgroundColor: COLORS.blue, stack: 's' },
-        { label: 'Bugs',      data: bugPerWave, backgroundColor: COLORS.red,  stack: 's' }
-      ]
-    },
-    options: {
-      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-      plugins: {
-        tooltip: {
-          callbacks: {
-            footer: ctx => {
-              const i = ctx[0].dataIndex, total = usPerWave[i] + bugPerWave[i];
-              return 'Bug share: ' + (total ? Math.round(bugPerWave[i] / total * 100) : 0) + '%';
-            }
-          }
-        }
-      }
-    }
-  });
-
-  renderTable('bugTable', [
-    { label: 'ID',        value: r => r.id, num: true, sortValue: r => Number(r.id) },
-    { label: 'Wave',      value: r => r.wave },
-    { label: 'Iteration', value: r => r.iteration, num: true },
-    { label: 'Week',      value: r => r.week, sortValue: r => r.weekStart },
-    { label: 'Open',      value: r => formatDate(r.open),  sortValue: r => r.open },
-    { label: 'Close',     value: r => formatDate(r.close), sortValue: r => r.close },
-    { label: 'Cycle time (days)', value: r => r.ct, num: true }
-  ], bugs);
 }
 
 /* Start on the Data tab. */

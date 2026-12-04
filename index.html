@@ -16,7 +16,7 @@
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 
   <title>Delivery Dashboard</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203l">
+  <link rel="stylesheet" href="css/style.css?v=20261204c">
 </head>
 <body>
 
@@ -51,7 +51,6 @@
     <button class="tab" data-tab="items">PBI analysis</button>
     <button class="tab" data-tab="montecarlo">Monte Carlo</button>
     <button class="tab" data-tab="pbc">PBC</button>
-    <button class="tab" data-tab="bugs">Bugs</button>
   </nav>
 
   <main>
@@ -152,6 +151,15 @@
           <h2>Cumulative items finished</h2>
           <div class="chart-box"><canvas id="tpCumChart"></canvas></div>
         </div>
+      </div>
+      <!-- All items of the filters above. Click a bar segment (week or iteration, PBIs or Bugs) to filter this list. -->
+      <div class="card">
+        <div class="card-head">
+          <h2>Items</h2>
+          <button class="btn btn-light" id="tpPickClear" hidden>Show all items</button>
+        </div>
+        <p class="muted small" id="tpPickNote"></p>
+        <div class="table-wrap"><table id="tpTable"></table></div>
       </div>
     </section>
 
@@ -354,25 +362,6 @@
       </div>
     </section>
 
-    <!-- ================= TAB: BUGS ================= -->
-    <section class="panel" id="tab-bugs">
-      <div class="kpis" id="bugKpis"></div>
-      <div class="grid-2">
-        <div class="card">
-          <h2>Bugs closed per week</h2>
-          <div class="chart-box"><canvas id="bugWeek"></canvas></div>
-        </div>
-        <div class="card">
-          <h2>Bugs vs PBIs by wave</h2>
-          <div class="chart-box"><canvas id="bugWave"></canvas></div>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Bug list</h2>
-        <div class="table-wrap"><table id="bugTable"></table></div>
-      </div>
-    </section>
-
     <!-- ================= TAB: PBC – Process Behaviour Charts (drawn by js/pbc.js) ================= -->
     <section class="panel" id="tab-pbc">
       <!-- Two sub-tabs: Throughput and Cycle Time -->
@@ -554,10 +543,10 @@
 
   <!-- Our own code. "?v=..." forces the browser to download the newest version
        after an update (change the number whenever these files change). -->
-  <script src="js/utils.js?v=20261203l"></script>
-  <script src="js/data.js?v=20261203l"></script>
-  <script src="js/app.js?v=20261203l"></script>
-  <script src="js/pbc.js?v=20261203l"></script>
-  <script src="js/items.js?v=20261203l"></script>
+  <script src="js/utils.js?v=20261204c"></script>
+  <script src="js/data.js?v=20261204c"></script>
+  <script src="js/app.js?v=20261204c"></script>
+  <script src="js/pbc.js?v=20261204c"></script>
+  <script src="js/items.js?v=20261204c"></script>
 </body>
 </html>
