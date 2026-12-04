@@ -15,10 +15,10 @@ There is **no backend, no database, and no upload**. Your Excel file is read ins
 | **Data** | Summary numbers, an iteration summary (chosen iteration vs the previous one, with ↑/↓ arrows) and a searchable, sortable list of all work items |
 | **Throughput** | Items finished per week and per iteration, plus a running total. Hover a bar for the PBI/Bug share; click a coloured part of a bar to filter the item list below |
 | **Cycle Time** | Days from Open to Close: scatterplot with percentile lines and coloured zones (double-click a dot to exclude it from the statistics, click the ✕ to restore it), distribution, per-iteration trend; tail analysis (P98 ÷ P50: above 5.6 = fat tail / unpredictable); SLE hit rate (share of items finished within the SLE, per iteration, target 85%, with a short interpretation) |
-| **SPs vs CT** (Story Points vs Cycle Time) | Whether estimates predict duration (correlation, per-size statistics), User Stories only (Defects have no story points), with Iteration / Week filters |
+| **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
 | **PBI analysis** | PBIs only (Bugs are never included). Time spent per status (Committed, Blocked, Testing, Business Validation) from the `StatusLog` sheet: KPIs, filters like Cycle Time, status share per week (days split by calendar week, with iteration brackets), a Gantt-style PBI timeline with items above the SLE (P85) highlighted, a detail panel per PBI, average days per status per iteration, flow efficiency (active = Committed + Testing; waiting = Blocked + Business Validation), a Pareto of Blocked reasons and data quality warnings |
 | **Monte Carlo** | Forecasts from a chosen **start date**: four big tiles (P50 / P85 / P95 finish dates for the remaining items and how many items are done by the **target date** or in N weeks), a "Recommended planning date" box (P85) and the risk of missing the target date (≥85% low, 50–85% moderate, <50% high). User Stories only – Defects are left out |
-| **PBC** | Process Behaviour Charts (XmR) for Throughput and Cycle Time: X chart with UNPL/LNPL and ±1σ/±2σ lines, mR chart with URL, and the 4 Shewhart (Western Electric) signals explained |
+| **SPs vs CT** (Story Points vs Cycle Time) | Whether estimates predict duration (correlation, per-size statistics), User Stories only (Defects have no story points), with Iteration / Week filters |
 
 ## Expected Excel layout
 
